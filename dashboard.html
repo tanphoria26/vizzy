@@ -1,0 +1,664 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InsightHub | Dashboard Management</title>
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+
+    <a href="#" class="brand" data-page="home">
+      <span class="brand-mark">
+        <i class="bi bi-bar-chart-line-fill"></i>
+      </span>
+      <span>Insight<span class="brand-light">Hub</span></span>
+    </a>
+
+    <div class="sidebar-label">WORKSPACE</div>
+
+    <nav class="side-nav">
+
+      <a href="#home" class="nav-link active" data-page="home">
+        <i class="bi bi-grid-1x2"></i>
+        <span>Home</span>
+      </a>
+
+      <a href="#dashboards" class="nav-link" data-page="dashboards">
+        <i class="bi bi-columns-gap"></i>
+        <span>My Dashboards</span>
+        <span class="nav-count" id="navDashboardCount">0</span>
+      </a>
+
+      <a href="#templates" class="nav-link" data-page="templates">
+        <i class="bi bi-window-stack"></i>
+        <span>Templates</span>
+      </a>
+
+    </nav>
+
+    <div class="sidebar-bottom">
+
+      <div class="help-card">
+        <div class="help-icon">
+          <i class="bi bi-lightbulb"></i>
+        </div>
+
+        <strong>Need a fresh start?</strong>
+
+        <p>Explore templates to build your next dashboard.</p>
+
+        <button class="btn btn-light btn-sm w-100" data-page="templates">
+          Browse templates
+        </button>
+      </div>
+
+      <div class="profile-row">
+        <div class="avatar">A</div>
+
+        <div class="profile-copy">
+          <strong>Alia</strong>
+          <small>Workspace member</small>
+        </div>
+
+        <i class="bi bi-three-dots ms-auto text-secondary"></i>
+      </div>
+
+    </div>
+  </aside>
+
+
+  <!-- MAIN CONTENT -->
+  <main class="main-area">
+
+    <!-- TOP NAVIGATION -->
+    <header class="topbar">
+
+      <button class="mobile-menu" id="menuToggle">
+        <i class="bi bi-list"></i>
+      </button>
+
+      <div class="breadcrumb-text">
+        <span>Workspace</span>
+        <i class="bi bi-chevron-right"></i>
+        <strong id="currentPageName">Home</strong>
+      </div>
+
+      <div class="topbar-right">
+
+        <span class="date-label" id="todayLabel"></span>
+
+        <button class="icon-button">
+          <i class="bi bi-bell"></i>
+          <span class="notification-dot"></span>
+        </button>
+
+        <div class="avatar avatar-small">A</div>
+
+      </div>
+    </header>
+
+
+    <div class="page-content">
+
+      <!-- ================================= -->
+      <!-- PAGE 1: HOME -->
+      <!-- ================================= -->
+
+      <section class="page-section active" id="page-home">
+
+        <div class="page-heading">
+
+          <div>
+            <p class="eyebrow">OVERVIEW</p>
+
+            <h1>Good day, Alia <span class="wave">✦</span></h1>
+
+            <p class="subheading">
+              Here is what's happening in your workspace today.
+            </p>
+          </div>
+
+          <button class="btn btn-primary-custom" data-page="templates">
+            <i class="bi bi-plus-lg me-2"></i>
+            Create dashboard
+          </button>
+
+        </div>
+
+
+        <!-- KPI CARDS -->
+
+        <div class="row g-3 kpi-row">
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card">
+
+              <div class="kpi-top">
+                <span>Total dashboards</span>
+                <span class="kpi-icon purple">
+                  <i class="bi bi-grid"></i>
+                </span>
+              </div>
+
+              <div class="kpi-value" id="kpiDashboards">0</div>
+
+              <div class="kpi-foot">
+                <span class="trend-up">
+                  <i class="bi bi-arrow-up-right"></i>
+                  Workspace
+                </span>
+                <span>created</span>
+              </div>
+
+            </div>
+          </div>
+
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card">
+
+              <div class="kpi-top">
+                <span>Total datasets</span>
+                <span class="kpi-icon blue">
+                  <i class="bi bi-database"></i>
+                </span>
+              </div>
+
+              <div class="kpi-value" id="kpiDatasets">0</div>
+
+              <div class="kpi-foot">
+                <span class="trend-neutral">
+                  <i class="bi bi-check2-circle"></i>
+                  Available
+                </span>
+                <span>datasets</span>
+              </div>
+
+            </div>
+          </div>
+
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card">
+
+              <div class="kpi-top">
+                <span>Favourites</span>
+                <span class="kpi-icon orange">
+                  <i class="bi bi-star"></i>
+                </span>
+              </div>
+
+              <div class="kpi-value" id="kpiFavourites">0</div>
+
+              <div class="kpi-foot">
+                <span class="trend-neutral">
+                  <i class="bi bi-bookmark-heart"></i>
+                  Saved
+                </span>
+                <span>dashboards</span>
+              </div>
+
+            </div>
+          </div>
+
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card">
+
+              <div class="kpi-top">
+                <span>Recent activity</span>
+                <span class="kpi-icon green">
+                  <i class="bi bi-activity"></i>
+                </span>
+              </div>
+
+              <div class="kpi-value" id="kpiActivity">0</div>
+
+              <div class="kpi-foot">
+                <span class="trend-neutral">
+                  <i class="bi bi-clock-history"></i>
+                  Last 7 days
+                </span>
+                <span>updates</span>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+
+
+        <!-- RECENT DASHBOARDS -->
+
+        <div class="section-heading mt-4">
+
+          <div>
+            <h2>Recently created</h2>
+            <p>Your latest dashboard projects</p>
+          </div>
+
+          <button class="text-action" data-page="dashboards">
+            View all <i class="bi bi-arrow-right"></i>
+          </button>
+
+        </div>
+
+        <div class="row g-3" id="recentDashboardList"></div>
+
+
+        <!-- RECENT DATASETS -->
+
+        <div class="section-heading mt-4">
+
+          <div>
+            <h2>Recent datasets</h2>
+            <p>Data sources recently added to your workspace</p>
+          </div>
+
+          <span class="small-muted">Demo data</span>
+
+        </div>
+
+        <div class="data-table-wrap">
+
+          <div class="table-responsive">
+
+            <table class="table align-middle mb-0">
+
+              <thead>
+                <tr>
+                  <th>DATASET</th>
+                  <th>TYPE</th>
+                  <th>RECORDS</th>
+                  <th>LAST UPDATED</th>
+                  <th>STATUS</th>
+                </tr>
+              </thead>
+
+              <tbody id="datasetTable"></tbody>
+
+            </table>
+
+          </div>
+        </div>
+
+      </section>
+
+
+
+      <!-- ================================= -->
+      <!-- PAGE 2: MY DASHBOARDS -->
+      <!-- ================================= -->
+
+      <section class="page-section" id="page-dashboards">
+
+        <div class="page-heading">
+
+          <div>
+            <p class="eyebrow">WORKSPACE</p>
+
+            <h1>My Dashboards</h1>
+
+            <p class="subheading">
+              Manage, organise and keep track of your dashboard projects.
+            </p>
+          </div>
+
+          <button class="btn btn-primary-custom" data-page="templates">
+            <i class="bi bi-plus-lg me-2"></i>
+            New dashboard
+          </button>
+
+        </div>
+
+
+        <!-- SEARCH AND SORT -->
+
+        <div class="toolbar">
+
+          <div class="search-box">
+            <i class="bi bi-search"></i>
+
+            <input
+              type="search"
+              id="dashboardSearch"
+              placeholder="Search dashboards..."
+            >
+          </div>
+
+          <select class="form-select sort-select" id="sortDashboards">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="az">Name: A to Z</option>
+            <option value="za">Name: Z to A</option>
+          </select>
+
+          <button class="filter-button" id="favouriteFilter">
+            <i class="bi bi-star"></i>
+            Favourites only
+          </button>
+
+        </div>
+
+
+        <div class="result-line">
+
+          <span id="dashboardResultCount">0 dashboards</span>
+
+          <span>Changes are saved in this browser</span>
+
+        </div>
+
+
+        <!-- DASHBOARD CARDS -->
+
+        <div class="row g-3" id="dashboardGrid"></div>
+
+
+        <!-- EMPTY STATE -->
+
+        <div class="empty-state d-none" id="dashboardEmpty">
+
+          <div class="empty-icon">
+            <i class="bi bi-folder2-open"></i>
+          </div>
+
+          <h3>No dashboards found</h3>
+
+          <p>
+            Try another search or create a dashboard from a template.
+          </p>
+
+          <button class="btn btn-primary-custom" data-page="templates">
+            Explore templates
+          </button>
+
+        </div>
+
+      </section>
+
+
+
+      <!-- ================================= -->
+      <!-- PAGE 3: TEMPLATES -->
+      <!-- ================================= -->
+
+      <section class="page-section" id="page-templates">
+
+        <div class="page-heading">
+
+          <div>
+            <p class="eyebrow">GET STARTED</p>
+
+            <h1>Dashboard Templates</h1>
+
+            <p class="subheading">
+              Choose a starting point and customise it for your needs.
+            </p>
+          </div>
+
+        </div>
+
+
+        <!-- TEMPLATE INTRO -->
+
+        <div class="template-intro">
+
+          <div>
+
+            <span class="intro-tag">TEMPLATE LIBRARY</span>
+
+            <h2>Make data easier to understand.</h2>
+
+            <p>
+              Start with a ready-made layout, then add your own data and visualisations.
+            </p>
+
+          </div>
+
+          <div class="intro-art">
+            <i class="bi bi-bar-chart-steps"></i>
+            <i class="bi bi-pie-chart-fill"></i>
+            <i class="bi bi-graph-up-arrow"></i>
+          </div>
+
+        </div>
+
+
+        <!-- CATEGORY FILTER -->
+
+        <div class="template-toolbar">
+
+          <div class="category-pills" id="categoryFilters">
+
+            <button class="category-pill active" data-category="All">
+              All templates
+            </button>
+
+            <button class="category-pill" data-category="Business">
+              Business
+            </button>
+
+            <button class="category-pill" data-category="Sales">
+              Sales
+            </button>
+
+            <button class="category-pill" data-category="Healthcare">
+              Healthcare
+            </button>
+
+            <button class="category-pill" data-category="Education">
+              Education
+            </button>
+
+            <button class="category-pill" data-category="Finance">
+              Finance
+            </button>
+
+          </div>
+
+          <span class="small-muted" id="templateCount"></span>
+
+        </div>
+
+
+        <!-- TEMPLATE GALLERY -->
+
+        <div class="row g-3" id="templateGrid"></div>
+
+      </section>
+
+    </div>
+
+
+    <!-- FOOTER -->
+
+    <footer class="app-footer">
+      <span>© 2026 InsightHub</span>
+      <span>IMS566 · Dashboard Management Module</span>
+    </footer>
+
+  </main>
+
+</div>
+
+
+
+<!-- ================================= -->
+<!-- RENAME MODAL -->
+<!-- ================================= -->
+
+<div class="modal fade" id="renameModal" tabindex="-1">
+
+  <div class="modal-dialog modal-dialog-centered">
+
+    <div class="modal-content">
+
+      <div class="modal-header">
+
+        <h5 class="modal-title">Rename dashboard</h5>
+
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal">
+        </button>
+
+      </div>
+
+      <div class="modal-body">
+
+        <label for="renameInput" class="form-label">
+          Dashboard name
+        </label>
+
+        <input
+          class="form-control"
+          id="renameInput"
+          maxlength="60"
+        >
+
+        <div class="form-text">
+          Use a clear name (1–60 characters).
+        </div>
+
+        <div class="invalid-feedback" id="renameError">
+          Please enter a valid name.
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">
+          Cancel
+        </button>
+
+        <button class="btn btn-primary-custom" id="saveRename">
+          Save changes
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- ================================= -->
+<!-- TEMPLATE PREVIEW MODAL -->
+<!-- ================================= -->
+
+<div class="modal fade" id="previewModal" tabindex="-1">
+
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+
+    <div class="modal-content">
+
+      <div class="modal-header">
+
+        <div>
+          <span class="eyebrow">TEMPLATE PREVIEW</span>
+          <h5 class="modal-title mb-0" id="previewTitle">
+            Template
+          </h5>
+        </div>
+
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal">
+        </button>
+
+      </div>
+
+      <div class="modal-body">
+
+        <div class="preview-canvas" id="previewCanvas"></div>
+
+        <p
+          class="text-secondary small mt-3 mb-0"
+          id="previewDescription">
+        </p>
+
+      </div>
+
+      <div class="modal-footer">
+
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">
+          Close
+        </button>
+
+        <button class="btn btn-primary-custom" id="useTemplateButton">
+          <i class="bi bi-magic me-2"></i>
+          Use Template
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- TOAST NOTIFICATION -->
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+
+  <div
+    id="appToast"
+    class="toast align-items-center text-bg-dark border-0"
+    role="status">
+
+    <div class="d-flex">
+
+      <div class="toast-body" id="toastMessage">
+        Saved.
+      </div>
+
+      <button
+        type="button"
+        class="btn-close btn-close-white me-2 m-auto"
+        data-bs-dismiss="toast">
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+<!-- JAVASCRIPT -->
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="js/app.js"></script>
+
+</body>
+</html>
