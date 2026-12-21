@@ -1,0 +1,245 @@
+
+<?php
+require_once 'config.php';
+
+$user = require_login($pdo);
+$pageTitle = 'Analytics';
+
+/* TEMPORARY SAMPLE DATA */
+$sales = [
+    ['amount'=>4500,'status'=>'Completed','month'=>'July','category'=>'Food'],
+    ['amount'=>3200,'status'=>'Completed','month'=>'August','category'=>'Drinks'],
+    ['amount'=>2800,'status'=>'Completed','month'=>'September','category'=>'Clothing'],
+    ['amount'=>1500,'status'=>'Pending','month'=>'October','category'=>'Food'],
+    ['amount'=>5200,'status'=>'Completed','month'=>'November','category'=>'Food'],
+    ['amount'=>4100,'status'=>'Completed','month'=>'December','category'=>'Drinks'],
+    ['amount'=>1800,'status'=>'Cancelled','month'=>'December','category'=>'Clothing'],
+    ['amount'=>4600,'status'=>'Completed','month'=>'July','category'=>'Household']
+];
+
+$products = [
+    ['name'=>'Product A','stock'=>5,'sold'=>120],
+    ['name'=>'Product B','stock'=>25,'sold'=>90],
+    ['name'=>'Product C','stock'=>8,'sold'=>75],
+    ['name'=>'Product D','stock'=>40,'sold'=>60],
+    ['name'=>'Product E','stock'=>3,'sold'=>45],
+    ['name'=>'Product F','stock'=>18,'sold'=>35],
+    ['name'=>'Product G','stock'=>12,'sold'=>25]
+];
+
+$completed = array_filter($sales, fn($s) => $s['status']==='Completed');
+
+$revenue = array_sum(array_column($completed,'amount'));
+$totalSales = count($completed);
+$totalProducts = count($products);
+
+$lowStockProducts = array_filter(
+    $products,
+    fn($p) => $p['stock'] <= 10
+);
+
+$lowStock = count($lowStockProducts);
+
+$averageSales = $totalSales ? $revenue / $totalSales : 0;
+
+$bestProduct = $products[0];
+foreach ($products as $product) {
+    if ($product['sold'] > $bestProduct['sold']) {
+        $bestProduct = $product;
+    }
+}
+
+$categoryRevenue = [];
+foreach ($completed as $sale) {
+    $categoryRevenue[$sale['category']] =
+        ($categoryRevenue[$sale['category']] ?? 0) + $sale['amount'];
+}
+
+arsort($categoryRevenue);
+$topCategory = array_key_first($categoryRevenue);
+
+$monthlyRevenue = [];
+foreach ($completed as $sale) {
+    $monthlyRevenue[$sale['month']] =
+        ($monthlyRevenue[$sale['month']] ?? 0) + $sale['amount'];
+}
+
+$months = ['July','August','September','October','November','December'];
+
+$monthlyValues = [];
+foreach ($months as $month) {
+    $monthlyValues[] = $monthlyRevenue[$month] ?? 0;
+}
+
+require 'partials_header.php';
+?>
+
+<link rel="stylesheet" href="analytics.css">
+
+<div class="analytics-page">
+
+    <section class="analytics-heading">
+        <div>
+            <p class="eyebrow">VIZZY RETAIL MANAGEMENT</p>
+            <h1>Analytics Dashboard</h1>
+            <p>Monitor your business performance and discover valuable insights.</p>
+        </div>
+
+        <div class="report-label">
+            <span>REPORT OVERVIEW</span>
+            <strong>Business Performance</strong>
+        </div>
+    </section>
+
+    <section class="stats-grid">
+
+        <div class="stat-card">
+            <div class="stat-icon">RM</div>
+            <p>Total Revenue</p>
+            <h2>RM <?= number_format($revenue,2) ?></h2>
+            <small>Completed transactions</small>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">↗</div>
+            <p>Total Sales</p>
+            <h2><?= number_format($totalSales) ?></h2>
+            <small>Completed transactions</small>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">▦</div>
+            <p>Total Products</p>
+            <h2><?= number_format($totalProducts) ?></h2>
+            <small>Registered products</small>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">!</div>
+            <p>Low Stock</p>
+            <h2><?= number_format($lowStock) ?></h2>
+            <small>Products needing attention</small>
+        </div>
+
+    </section>
+
+    <section class="average-card">
+        <div>
+            <p>Average Sales Value</p>
+            <h2>RM <?= number_format($averageSales,2) ?></h2>
+            <small>Average revenue per completed transaction</small>
+        </div>
+        <div class="average-icon">♡</div>
+    </section>
+
+    <section class="charts-grid">
+
+        <div class="panel">
+            <div class="panel-heading">
+                <div>
+                    <h3>Monthly Revenue</h3>
+                    <p>Revenue performance throughout the year</p>
+                </div>
+            </div>
+            <canvas id="revenueChart"></canvas>
+        </div>
+
+        <div class="panel">
+            <div class="panel-heading">
+                <div>
+                    <h3>Sales by Category</h3>
+                    <p>Revenue distribution by category</p>
+                </div>
+            </div>
+            <canvas id="categoryChart"></canvas>
+        </div>
+
+    </section>
+
+    <section class="insights-section">
+        <div class="section-heading">
+            <h2>Business Insights</h2>
+            <p>Important information from your business data</p>
+        </div>
+
+        <div class="insights-grid">
+
+            <div class="insight-card">
+                <span>BEST-SELLING PRODUCT</span>
+                <h3><?= e($bestProduct['name']) ?></h3>
+                <p><?= number_format($bestProduct['sold']) ?> units sold in the sample data.</p>
+            </div>
+
+            <div class="insight-card">
+                <span>TOP REVENUE CATEGORY</span>
+                <h3><?= e($topCategory ?? 'No data') ?></h3>
+                <p>This category generated the highest revenue in the sample data.</p>
+            </div>
+
+            <div class="insight-card">
+                <span>INVENTORY ALERT</span>
+                <h3><?= $lowStock ?> Products</h3>
+                <p>Products with stock quantities of 10 or below.</p>
+            </div>
+
+            <div class="insight-card">
+                <span>AVERAGE TRANSACTION</span>
+                <h3>RM <?= number_format($averageSales,2) ?></h3>
+                <p>Average amount for each completed transaction.</p>
+            </div>
+
+        </div>
+    </section>
+
+    <section class="panel table-panel">
+        <div class="panel-heading">
+            <div>
+                <h3>Inventory Stock Overview</h3>
+                <p>Sample product stock availability</p>
+            </div>
+        </div>
+
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Stock Quantity</th>
+                        <th>Units Sold</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($products as $product): ?>
+                    <tr>
+                        <td><?= e($product['name']) ?></td>
+                        <td><?= $product['stock'] ?></td>
+                        <td><?= $product['sold'] ?></td>
+                        <td>
+                            <?php if ($product['stock'] <= 10): ?>
+                                <span class="status-low">Low Stock</span>
+                            <?php else: ?>
+                                <span class="status-good">Available</span>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+window.analyticsData = {
+    months: <?= json_encode($months) ?>,
+    revenue: <?= json_encode($monthlyValues) ?>,
+    categories: <?= json_encode(array_keys($categoryRevenue)) ?>,
+    categoryValues: <?= json_encode(array_values($categoryRevenue)) ?>
+};
+</script>
+<script src="analytics.js"></script>
+
+<?php require 'partials_footer.php'; ?>

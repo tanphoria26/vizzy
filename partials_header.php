@@ -16,6 +16,7 @@ $pageTitle = $pageTitle ?? APP_NAME;
     <nav>
         <a href="dashboard.php">Dashboard</a>
         <a href="profile.php">My Profile</a>
+        <a href="analytics.php">Analytics</a>
         <a href="notifications.php">Notifications</a>
         <a href="logout.php">Logout</a>
     </nav>
