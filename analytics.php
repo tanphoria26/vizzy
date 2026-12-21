@@ -6,6 +6,7 @@ $user = require_login($pdo);
 $pageTitle = 'Analytics';
 
 /* TEMPORARY SAMPLE DATA */
+
 $sales = [
     ['amount'=>4500,'status'=>'Completed','month'=>'July','category'=>'Food'],
     ['amount'=>3200,'status'=>'Completed','month'=>'August','category'=>'Drinks'],
@@ -27,48 +28,90 @@ $products = [
     ['name'=>'Product G','stock'=>12,'sold'=>25]
 ];
 
-$completed = array_filter($sales, fn($s) => $s['status']==='Completed');
+/* STATISTICAL CALCULATIONS */
 
-$revenue = array_sum(array_column($completed,'amount'));
+$completed = array_filter(
+    $sales,
+    fn($sale) => $sale['status'] === 'Completed'
+);
+
+$revenue = array_sum(array_column($completed, 'amount'));
 $totalSales = count($completed);
 $totalProducts = count($products);
 
-$lowStockProducts = array_filter(
+$lowStockProducts = array_values(array_filter(
     $products,
-    fn($p) => $p['stock'] <= 10
-);
+    fn($product) => $product['stock'] <= 10
+));
 
 $lowStock = count($lowStockProducts);
 
-$averageSales = $totalSales ? $revenue / $totalSales : 0;
+$averageSales = $totalSales > 0 ? $revenue / $totalSales : 0;
+
+/* BEST AND LOWEST SELLING PRODUCTS */
 
 $bestProduct = $products[0];
+$lowestProduct = $products[0];
+
 foreach ($products as $product) {
     if ($product['sold'] > $bestProduct['sold']) {
         $bestProduct = $product;
     }
+
+    if ($product['sold'] < $lowestProduct['sold']) {
+        $lowestProduct = $product;
+    }
 }
 
+/* CATEGORY REVENUE */
+
 $categoryRevenue = [];
+
 foreach ($completed as $sale) {
     $categoryRevenue[$sale['category']] =
         ($categoryRevenue[$sale['category']] ?? 0) + $sale['amount'];
 }
 
 arsort($categoryRevenue);
+
 $topCategory = array_key_first($categoryRevenue);
+$lowestCategory = array_key_last($categoryRevenue);
+
+/* MONTHLY REVENUE */
+
+$months = ['July','August','September','October','November','December'];
 
 $monthlyRevenue = [];
+
 foreach ($completed as $sale) {
     $monthlyRevenue[$sale['month']] =
         ($monthlyRevenue[$sale['month']] ?? 0) + $sale['amount'];
 }
 
-$months = ['July','August','September','October','November','December'];
-
 $monthlyValues = [];
+
 foreach ($months as $month) {
     $monthlyValues[] = $monthlyRevenue[$month] ?? 0;
+}
+
+$highestMonth = $months[0];
+
+foreach ($months as $month) {
+    if (($monthlyRevenue[$month] ?? 0) >
+        ($monthlyRevenue[$highestMonth] ?? 0)) {
+        $highestMonth = $month;
+    }
+}
+
+/* REVENUE TREND */
+
+$lastMonth = $monthlyRevenue['December'] ?? 0;
+$previousMonth = $monthlyRevenue['November'] ?? 0;
+
+if ($previousMonth > 0) {
+    $trendPercentage = (($lastMonth - $previousMonth) / $previousMonth) * 100;
+} else {
+    $trendPercentage = 0;
 }
 
 require 'partials_header.php';
@@ -90,6 +133,8 @@ require 'partials_header.php';
             <strong>Business Performance</strong>
         </div>
     </section>
+
+    <!-- SUMMARY CARDS -->
 
     <section class="stats-grid">
 
@@ -132,6 +177,8 @@ require 'partials_header.php';
         <div class="average-icon">♡</div>
     </section>
 
+    <!-- CHARTS -->
+
     <section class="charts-grid">
 
         <div class="panel">
@@ -156,10 +203,13 @@ require 'partials_header.php';
 
     </section>
 
+    <!-- DATA INSIGHTS -->
+
     <section class="insights-section">
+
         <div class="section-heading">
             <h2>Business Insights</h2>
-            <p>Important information from your business data</p>
+            <p>Automatically generated observations from business data</p>
         </div>
 
         <div class="insights-grid">
@@ -167,35 +217,63 @@ require 'partials_header.php';
             <div class="insight-card">
                 <span>BEST-SELLING PRODUCT</span>
                 <h3><?= e($bestProduct['name']) ?></h3>
-                <p><?= number_format($bestProduct['sold']) ?> units sold in the sample data.</p>
+                <p>
+                    This product recorded <?= number_format($bestProduct['sold']) ?>
+                    units sold, making it the best-selling product.
+                </p>
+            </div>
+
+            <div class="insight-card">
+                <span>LOWEST-SELLING PRODUCT</span>
+                <h3><?= e($lowestProduct['name']) ?></h3>
+                <p>
+                    This product recorded <?= number_format($lowestProduct['sold']) ?>
+                    units sold, the lowest among the sample products.
+                </p>
             </div>
 
             <div class="insight-card">
                 <span>TOP REVENUE CATEGORY</span>
                 <h3><?= e($topCategory ?? 'No data') ?></h3>
-                <p>This category generated the highest revenue in the sample data.</p>
+                <p>This category generated the highest revenue.</p>
             </div>
 
             <div class="insight-card">
-                <span>INVENTORY ALERT</span>
-                <h3><?= $lowStock ?> Products</h3>
-                <p>Products with stock quantities of 10 or below.</p>
+                <span>LOWEST REVENUE CATEGORY</span>
+                <h3><?= e($lowestCategory ?? 'No data') ?></h3>
+                <p>This category generated the lowest revenue.</p>
             </div>
 
             <div class="insight-card">
-                <span>AVERAGE TRANSACTION</span>
-                <h3>RM <?= number_format($averageSales,2) ?></h3>
-                <p>Average amount for each completed transaction.</p>
+                <span>HIGHEST REVENUE MONTH</span>
+                <h3><?= e($highestMonth) ?></h3>
+                <p>This month recorded the highest monthly revenue.</p>
+            </div>
+
+            <div class="insight-card">
+                <span>MONTHLY REVENUE TREND</span>
+                <h3 class="<?= $trendPercentage >= 0 ? 'trend-up' : 'trend-down' ?>">
+                    <?= $trendPercentage >= 0 ? '↑ Increase' : '↓ Decrease' ?>
+                </h3>
+                <p>
+                    <?= number_format(abs($trendPercentage),2) ?>%
+                    <?= $trendPercentage >= 0 ? 'increase' : 'decrease' ?>
+                    from November to December.
+                </p>
             </div>
 
         </div>
+
     </section>
 
+    <!-- RESTOCK ALERT -->
+
     <section class="panel table-panel">
+
         <div class="panel-heading">
             <div>
-                <h3>Inventory Stock Overview</h3>
-                <p>Sample product stock availability</p>
+                <h3>Inventory Restock Alerts</h3>
+                <p>Products with 10 or fewer units remaining</p>
             </div>
         </div>
 
@@ -203,35 +281,40 @@ require 'partials_header.php';
             <table>
                 <thead>
                     <tr>
-                        <th>Product</th>
+                        <th>Product Name</th>
                         <th>Stock Quantity</th>
                         <th>Units Sold</th>
-                        <th>Status</th>
+                        <th>Recommendation</th>
                     </tr>
                 </thead>
+
                 <tbody>
-                    <?php foreach ($products as $product): ?>
-                    <tr>
-                        <td><?= e($product['name']) ?></td>
-                        <td><?= $product['stock'] ?></td>
-                        <td><?= $product['sold'] ?></td>
-                        <td>
-                            <?php if ($product['stock'] <= 10): ?>
-                                <span class="status-low">Low Stock</span>
-                            <?php else: ?>
-                                <span class="status-good">Available</span>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
+                    <?php if (count($lowStockProducts) > 0): ?>
+
+                        <?php foreach ($lowStockProducts as $product): ?>
+                        <tr>
+                            <td><?= e($product['name']) ?></td>
+                            <td><?= $product['stock'] ?></td>
+                            <td><?= $product['sold'] ?></td>
+                            <td><span class="status-low">Restock Required</span></td>
+                        </tr>
+                        <?php endforeach; ?>
+
+                    <?php else: ?>
+                        <tr>
+                            <td colspan="4">No low-stock products found.</td>
+                        </tr>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>
+
     </section>
 
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 <script>
 window.analyticsData = {
     months: <?= json_encode($months) ?>,
@@ -240,6 +323,7 @@ window.analyticsData = {
     categoryValues: <?= json_encode(array_values($categoryRevenue)) ?>
 };
 </script>
+
 <script src="analytics.js"></script>
 
 <?php require 'partials_footer.php'; ?>

@@ -7,7 +7,8 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
     }
 
-    // Monthly revenue chart
+    // MONTHLY REVENUE CHART
+
     new Chart(document.getElementById("revenueChart"), {
         type: "bar",
 
@@ -25,7 +26,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
         options: {
             responsive: true,
-            maintainAspectRatio: true,
 
             plugins: {
                 legend: {
@@ -36,15 +36,20 @@ document.addEventListener("DOMContentLoaded", function () {
             scales: {
                 y: {
                     beginAtZero: true,
+
                     ticks: {
-                        callback: value => "RM " + value
+                        callback: function(value) {
+                            return "RM " + value;
+                        }
                     }
                 }
             }
         }
     });
 
-    // Sales by category chart
+
+    // SALES BY CATEGORY CHART
+
     new Chart(document.getElementById("categoryChart"), {
         type: "doughnut",
 
