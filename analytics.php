@@ -5,114 +5,225 @@ require_once 'config.php';
 $user = require_login($pdo);
 $pageTitle = 'Analytics';
 
-/* TEMPORARY SAMPLE DATA */
+/*
+|--------------------------------------------------------------------------
+| Temporary sample data
+|--------------------------------------------------------------------------
+| We will connect this to the database after the group finalises its
+| database tables.
+*/
 
 $sales = [
-    ['amount'=>4500,'status'=>'Completed','month'=>'July','category'=>'Food'],
-    ['amount'=>3200,'status'=>'Completed','month'=>'August','category'=>'Drinks'],
-    ['amount'=>2800,'status'=>'Completed','month'=>'September','category'=>'Clothing'],
-    ['amount'=>1500,'status'=>'Pending','month'=>'October','category'=>'Food'],
-    ['amount'=>5200,'status'=>'Completed','month'=>'November','category'=>'Food'],
-    ['amount'=>4100,'status'=>'Completed','month'=>'December','category'=>'Drinks'],
-    ['amount'=>1800,'status'=>'Cancelled','month'=>'December','category'=>'Clothing'],
-    ['amount'=>4600,'status'=>'Completed','month'=>'July','category'=>'Household']
+    ['amount' => 4500, 'status' => 'Completed', 'date' => '2026-07-10', 'category' => 'Food'],
+    ['amount' => 3200, 'status' => 'Completed', 'date' => '2026-08-15', 'category' => 'Drinks'],
+    ['amount' => 2800, 'status' => 'Completed', 'date' => '2026-09-12', 'category' => 'Clothing'],
+    ['amount' => 1500, 'status' => 'Pending',   'date' => '2026-10-08', 'category' => 'Food'],
+    ['amount' => 5200, 'status' => 'Completed', 'date' => '2026-11-18', 'category' => 'Food'],
+    ['amount' => 4100, 'status' => 'Completed', 'date' => '2026-12-05', 'category' => 'Drinks'],
+    ['amount' => 1800, 'status' => 'Cancelled', 'date' => '2026-12-12', 'category' => 'Clothing'],
+    ['amount' => 4600, 'status' => 'Completed', 'date' => '2026-07-22', 'category' => 'Household']
 ];
 
 $products = [
-    ['name'=>'Product A','stock'=>5,'sold'=>120],
-    ['name'=>'Product B','stock'=>25,'sold'=>90],
-    ['name'=>'Product C','stock'=>8,'sold'=>75],
-    ['name'=>'Product D','stock'=>40,'sold'=>60],
-    ['name'=>'Product E','stock'=>3,'sold'=>45],
-    ['name'=>'Product F','stock'=>18,'sold'=>35],
-    ['name'=>'Product G','stock'=>12,'sold'=>25]
+    ['name' => 'Product A', 'stock' => 5,  'sold' => 120, 'category' => 'Food'],
+    ['name' => 'Product B', 'stock' => 25, 'sold' => 90,  'category' => 'Drinks'],
+    ['name' => 'Product C', 'stock' => 8,  'sold' => 75,  'category' => 'Clothing'],
+    ['name' => 'Product D', 'stock' => 40, 'sold' => 60,  'category' => 'Household'],
+    ['name' => 'Product E', 'stock' => 3,  'sold' => 45,  'category' => 'Food'],
+    ['name' => 'Product F', 'stock' => 18, 'sold' => 35,  'category' => 'Drinks'],
+    ['name' => 'Product G', 'stock' => 12, 'sold' => 25,  'category' => 'Clothing']
 ];
 
-/* STATISTICAL CALCULATIONS */
+$categories = ['Food', 'Drinks', 'Clothing', 'Household'];
 
-$completed = array_filter(
-    $sales,
-    fn($sale) => $sale['status'] === 'Completed'
-);
+/*
+|--------------------------------------------------------------------------
+| Read and validate filters
+|--------------------------------------------------------------------------
+*/
 
-$revenue = array_sum(array_column($completed, 'amount'));
-$totalSales = count($completed);
-$totalProducts = count($products);
+$startDate = $_GET['start_date'] ?? '';
+$endDate = $_GET['end_date'] ?? '';
+$selectedCategory = $_GET['category'] ?? '';
 
-$lowStockProducts = array_values(array_filter(
-    $products,
-    fn($product) => $product['stock'] <= 10
-));
-
-$lowStock = count($lowStockProducts);
-
-$averageSales = $totalSales > 0 ? $revenue / $totalSales : 0;
-
-/* BEST AND LOWEST SELLING PRODUCTS */
-
-$bestProduct = $products[0];
-$lowestProduct = $products[0];
-
-foreach ($products as $product) {
-    if ($product['sold'] > $bestProduct['sold']) {
-        $bestProduct = $product;
+$isValidDate = function ($date) {
+    if ($date === '') {
+        return true;
     }
 
-    if ($product['sold'] < $lowestProduct['sold']) {
-        $lowestProduct = $product;
-    }
+    $parsedDate = DateTime::createFromFormat('Y-m-d', $date);
+
+    return $parsedDate && $parsedDate->format('Y-m-d') === $date;
+};
+
+if (!$isValidDate($startDate)) {
+    $startDate = '';
 }
 
-/* CATEGORY REVENUE */
+if (!$isValidDate($endDate)) {
+    $endDate = '';
+}
+
+if (!in_array($selectedCategory, $categories, true)) {
+    $selectedCategory = '';
+}
+
+$filterError = '';
+
+if ($startDate !== '' && $endDate !== '' && $startDate > $endDate) {
+    $filterError = 'The start date must not be later than the end date.';
+    $startDate = '';
+    $endDate = '';
+}
+
+/*
+|--------------------------------------------------------------------------
+| Apply filters to sales
+|--------------------------------------------------------------------------
+*/
+
+$filteredSales = array_filter($sales, function ($sale) use (
+    $startDate,
+    $endDate,
+    $selectedCategory
+) {
+    if ($startDate !== '' && $sale['date'] < $startDate) {
+        return false;
+    }
+
+    if ($endDate !== '' && $sale['date'] > $endDate) {
+        return false;
+    }
+
+    if ($selectedCategory !== '' && $sale['category'] !== $selectedCategory) {
+        return false;
+    }
+
+    return true;
+});
+
+/*
+|--------------------------------------------------------------------------
+| Calculate dashboard statistics
+|--------------------------------------------------------------------------
+*/
+
+$completedSales = array_filter($filteredSales, function ($sale) {
+    return $sale['status'] === 'Completed';
+});
+
+$totalRevenue = 0;
+foreach ($completedSales as $sale) {
+    $totalRevenue += $sale['amount'];
+}
+
+$totalSales = count($completedSales);
+$averageSales = $totalSales > 0 ? $totalRevenue / $totalSales : 0;
+
+/*
+|--------------------------------------------------------------------------
+| Filter products by category
+|--------------------------------------------------------------------------
+| Date filters apply to sales. Inventory figures are not date-based.
+*/
+
+$filteredProducts = array_filter($products, function ($product) use ($selectedCategory) {
+    return $selectedCategory === '' || $product['category'] === $selectedCategory;
+});
+
+$totalProducts = count($filteredProducts);
+
+$lowStockProducts = array_filter($filteredProducts, function ($product) {
+    return $product['stock'] <= 10;
+});
+
+$totalLowStock = count($lowStockProducts);
+
+/*
+|--------------------------------------------------------------------------
+| Product insights
+|--------------------------------------------------------------------------
+*/
+
+$bestProduct = null;
+$lowestProduct = null;
+
+if (!empty($filteredProducts)) {
+    $productList = array_values($filteredProducts);
+
+    usort($productList, function ($a, $b) {
+        return $b['sold'] <=> $a['sold'];
+    });
+
+    $bestProduct = $productList[0];
+    $lowestProduct = $productList[count($productList) - 1];
+}
+
+/*
+|--------------------------------------------------------------------------
+| Category revenue
+|--------------------------------------------------------------------------
+*/
 
 $categoryRevenue = [];
 
-foreach ($completed as $sale) {
-    $categoryRevenue[$sale['category']] =
-        ($categoryRevenue[$sale['category']] ?? 0) + $sale['amount'];
+foreach ($completedSales as $sale) {
+    $category = $sale['category'];
+
+    if (!isset($categoryRevenue[$category])) {
+        $categoryRevenue[$category] = 0;
+    }
+
+    $categoryRevenue[$category] += $sale['amount'];
 }
 
-arsort($categoryRevenue);
+$topCategory = null;
+$lowestCategory = null;
 
-$topCategory = array_key_first($categoryRevenue);
-$lowestCategory = array_key_last($categoryRevenue);
+if (!empty($categoryRevenue)) {
+    arsort($categoryRevenue);
+    $topCategory = array_key_first($categoryRevenue);
 
-/* MONTHLY REVENUE */
+    $ascendingCategories = $categoryRevenue;
+    asort($ascendingCategories);
+    $lowestCategory = array_key_first($ascendingCategories);
+}
 
-$months = ['July','August','September','October','November','December'];
+/*
+|--------------------------------------------------------------------------
+| Monthly revenue
+|--------------------------------------------------------------------------
+*/
 
 $monthlyRevenue = [];
 
-foreach ($completed as $sale) {
-    $monthlyRevenue[$sale['month']] =
-        ($monthlyRevenue[$sale['month']] ?? 0) + $sale['amount'];
-}
+foreach ($completedSales as $sale) {
+    $month = date('F', strtotime($sale['date']));
 
-$monthlyValues = [];
-
-foreach ($months as $month) {
-    $monthlyValues[] = $monthlyRevenue[$month] ?? 0;
-}
-
-$highestMonth = $months[0];
-
-foreach ($months as $month) {
-    if (($monthlyRevenue[$month] ?? 0) >
-        ($monthlyRevenue[$highestMonth] ?? 0)) {
-        $highestMonth = $month;
+    if (!isset($monthlyRevenue[$month])) {
+        $monthlyRevenue[$month] = 0;
     }
+
+    $monthlyRevenue[$month] += $sale['amount'];
 }
 
-/* REVENUE TREND */
+$monthNames = array_keys($monthlyRevenue);
+$monthValues = array_values($monthlyRevenue);
 
-$lastMonth = $monthlyRevenue['December'] ?? 0;
-$previousMonth = $monthlyRevenue['November'] ?? 0;
+$highestMonth = null;
 
-if ($previousMonth > 0) {
-    $trendPercentage = (($lastMonth - $previousMonth) / $previousMonth) * 100;
-} else {
-    $trendPercentage = 0;
+if (!empty($monthlyRevenue)) {
+    $highestMonth = array_search(max($monthlyRevenue), $monthlyRevenue);
 }
+
+/*
+|--------------------------------------------------------------------------
+| Prepare chart data
+|--------------------------------------------------------------------------
+*/
+
+$chartCategoryLabels = array_keys($categoryRevenue);
+$chartCategoryValues = array_values($categoryRevenue);
 
 require 'partials_header.php';
 ?>
@@ -121,49 +232,114 @@ require 'partials_header.php';
 
 <div class="analytics-page">
 
-    <section class="analytics-heading">
+    <div class="analytics-heading">
         <div>
-            <p class="eyebrow">VIZZY RETAIL MANAGEMENT</p>
+            <p class="eyebrow">VIZZY BUSINESS REPORT</p>
             <h1>Analytics Dashboard</h1>
-            <p>Monitor your business performance and discover valuable insights.</p>
+            <p class="heading-description">
+                Monitor your business performance and discover useful insights.
+            </p>
         </div>
 
         <div class="report-label">
-            <span>REPORT OVERVIEW</span>
-            <strong>Business Performance</strong>
+            <span class="report-dot"></span>
+            Business Overview
         </div>
+    </div>
+
+    <!-- DASHBOARD FILTERS -->
+    <section class="filter-panel">
+        <div class="filter-heading">
+            <div>
+                <h2>Dashboard Filters</h2>
+                <p>Choose a date range or product category to filter your results.</p>
+            </div>
+        </div>
+
+        <?php if ($filterError !== ''): ?>
+            <p class="filter-error"><?php echo e($filterError); ?></p>
+        <?php endif; ?>
+
+        <form method="GET" action="analytics.php" class="filter-form">
+
+            <div class="filter-field">
+                <label for="start_date">Start Date</label>
+                <input
+                    type="date"
+                    id="start_date"
+                    name="start_date"
+                    value="<?php echo e($startDate); ?>"
+                >
+            </div>
+
+            <div class="filter-field">
+                <label for="end_date">End Date</label>
+                <input
+                    type="date"
+                    id="end_date"
+                    name="end_date"
+                    value="<?php echo e($endDate); ?>"
+                >
+            </div>
+
+            <div class="filter-field">
+                <label for="category">Product Category</label>
+                <select id="category" name="category">
+                    <option value="">All Categories</option>
+
+                    <?php foreach ($categories as $category): ?>
+                        <option
+                            value="<?php echo e($category); ?>"
+                            <?php echo $selectedCategory === $category ? 'selected' : ''; ?>
+                        >
+                            <?php echo e($category); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="filter-actions">
+                <button type="submit" class="filter-button">
+                    Apply Filters
+                </button>
+
+                <a href="analytics.php" class="reset-button">
+                    Reset
+                </a>
+            </div>
+
+        </form>
     </section>
 
-    <!-- SUMMARY CARDS -->
-
+    <!-- STATISTICS -->
     <section class="stats-grid">
 
         <div class="stat-card">
             <div class="stat-icon">RM</div>
             <p>Total Revenue</p>
-            <h2>RM <?= number_format($revenue,2) ?></h2>
-            <small>Completed transactions</small>
+            <h2>RM <?php echo number_format($totalRevenue, 2); ?></h2>
+            <span>Completed sales only</span>
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon">↗</div>
+            <div class="stat-icon">#</div>
             <p>Total Sales</p>
-            <h2><?= number_format($totalSales) ?></h2>
-            <small>Completed transactions</small>
+            <h2><?php echo number_format($totalSales); ?></h2>
+            <span>Completed transactions</span>
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon">▦</div>
+            <div class="stat-icon">P</div>
             <p>Total Products</p>
-            <h2><?= number_format($totalProducts) ?></h2>
-            <small>Registered products</small>
+            <h2><?php echo number_format($totalProducts); ?></h2>
+            <span>Products in selected category</span>
         </div>
 
         <div class="stat-card">
             <div class="stat-icon">!</div>
-            <p>Low Stock</p>
-            <h2><?= number_format($lowStock) ?></h2>
-            <small>Products needing attention</small>
+            <p>Low Stock Products</p>
+            <h2><?php echo number_format($totalLowStock); ?></h2>
+            <span>Stock level of 10 or below</span>
         </div>
 
     </section>
@@ -171,144 +347,157 @@ require 'partials_header.php';
     <section class="average-card">
         <div>
             <p>Average Sales Value</p>
-            <h2>RM <?= number_format($averageSales,2) ?></h2>
-            <small>Average revenue per completed transaction</small>
+            <h2>RM <?php echo number_format($averageSales, 2); ?></h2>
         </div>
-        <div class="average-icon">♡</div>
+        <span>Average revenue per completed transaction</span>
     </section>
 
     <!-- CHARTS -->
-
     <section class="charts-grid">
 
         <div class="panel">
             <div class="panel-heading">
-                <div>
-                    <h3>Monthly Revenue</h3>
-                    <p>Revenue performance throughout the year</p>
-                </div>
+                <h2>Monthly Revenue</h2>
+                <p>Revenue from completed transactions</p>
             </div>
-            <canvas id="revenueChart"></canvas>
+
+            <div class="chart-container">
+                <canvas id="monthlyRevenueChart"></canvas>
+            </div>
         </div>
 
         <div class="panel">
             <div class="panel-heading">
-                <div>
-                    <h3>Sales by Category</h3>
-                    <p>Revenue distribution by category</p>
-                </div>
+                <h2>Revenue by Category</h2>
+                <p>Comparison of completed sales by category</p>
             </div>
-            <canvas id="categoryChart"></canvas>
+
+            <div class="chart-container">
+                <canvas id="categoryRevenueChart"></canvas>
+            </div>
         </div>
 
     </section>
 
-    <!-- DATA INSIGHTS -->
-
+    <!-- BUSINESS INSIGHTS -->
     <section class="insights-section">
-
         <div class="section-heading">
-            <h2>Business Insights</h2>
-            <p>Automatically generated observations from business data</p>
+            <div>
+                <p class="eyebrow">PERFORMANCE REVIEW</p>
+                <h2>Business Insights</h2>
+            </div>
         </div>
 
         <div class="insights-grid">
 
             <div class="insight-card">
-                <span>BEST-SELLING PRODUCT</span>
-                <h3><?= e($bestProduct['name']) ?></h3>
+                <span class="insight-label">Best-Selling Product</span>
+                <h3><?php echo $bestProduct ? e($bestProduct['name']) : 'No data'; ?></h3>
                 <p>
-                    This product recorded <?= number_format($bestProduct['sold']) ?>
-                    units sold, making it the best-selling product.
+                    <?php
+                    echo $bestProduct
+                        ? number_format($bestProduct['sold']) . ' units sold.'
+                        : 'No product information available.';
+                    ?>
                 </p>
             </div>
 
             <div class="insight-card">
-                <span>LOWEST-SELLING PRODUCT</span>
-                <h3><?= e($lowestProduct['name']) ?></h3>
+                <span class="insight-label">Lowest-Selling Product</span>
+                <h3><?php echo $lowestProduct ? e($lowestProduct['name']) : 'No data'; ?></h3>
                 <p>
-                    This product recorded <?= number_format($lowestProduct['sold']) ?>
-                    units sold, the lowest among the sample products.
+                    <?php
+                    echo $lowestProduct
+                        ? number_format($lowestProduct['sold']) . ' units sold.'
+                        : 'No product information available.';
+                    ?>
                 </p>
             </div>
 
             <div class="insight-card">
-                <span>TOP REVENUE CATEGORY</span>
-                <h3><?= e($topCategory ?? 'No data') ?></h3>
-                <p>This category generated the highest revenue.</p>
-            </div>
-
-            <div class="insight-card">
-                <span>LOWEST REVENUE CATEGORY</span>
-                <h3><?= e($lowestCategory ?? 'No data') ?></h3>
-                <p>This category generated the lowest revenue.</p>
-            </div>
-
-            <div class="insight-card">
-                <span>HIGHEST REVENUE MONTH</span>
-                <h3><?= e($highestMonth) ?></h3>
-                <p>This month recorded the highest monthly revenue.</p>
-            </div>
-
-            <div class="insight-card">
-                <span>MONTHLY REVENUE TREND</span>
-                <h3 class="<?= $trendPercentage >= 0 ? 'trend-up' : 'trend-down' ?>">
-                    <?= $trendPercentage >= 0 ? '↑ Increase' : '↓ Decrease' ?>
-                </h3>
+                <span class="insight-label">Top Revenue Category</span>
+                <h3><?php echo $topCategory ? e($topCategory) : 'No data'; ?></h3>
                 <p>
-                    <?= number_format(abs($trendPercentage),2) ?>%
-                    <?= $trendPercentage >= 0 ? 'increase' : 'decrease' ?>
-                    from November to December.
+                    <?php
+                    echo $topCategory
+                        ? 'RM ' . number_format($categoryRevenue[$topCategory], 2) . ' revenue.'
+                        : 'No completed sales for this selection.';
+                    ?>
+                </p>
+            </div>
+
+            <div class="insight-card">
+                <span class="insight-label">Lowest Revenue Category</span>
+                <h3><?php echo $lowestCategory ? e($lowestCategory) : 'No data'; ?></h3>
+                <p>
+                    <?php
+                    echo $lowestCategory
+                        ? 'RM ' . number_format($categoryRevenue[$lowestCategory], 2) . ' revenue.'
+                        : 'No completed sales for this selection.';
+                    ?>
+                </p>
+            </div>
+
+            <div class="insight-card">
+                <span class="insight-label">Highest Revenue Month</span>
+                <h3><?php echo $highestMonth ? e($highestMonth) : 'No data'; ?></h3>
+                <p>Based on the selected date range and category.</p>
+            </div>
+
+            <div class="insight-card">
+                <span class="insight-label">Filtered Transactions</span>
+                <h3><?php echo count($filteredSales); ?></h3>
+                <p>
+                    Includes completed, pending and cancelled transactions
+                    matching the selected filters.
                 </p>
             </div>
 
         </div>
-
     </section>
 
-    <!-- RESTOCK ALERT -->
-
-    <section class="panel table-panel">
-
+    <!-- LOW STOCK TABLE -->
+    <section class="panel restock-panel">
         <div class="panel-heading">
-            <div>
-                <h3>Inventory Restock Alerts</h3>
-                <p>Products with 10 or fewer units remaining</p>
-            </div>
+            <h2>Low Stock Products</h2>
+            <p>Products that may require restocking</p>
         </div>
 
-        <div class="table-scroll">
-            <table>
+        <div class="table-wrapper">
+            <table class="restock-table">
                 <thead>
                     <tr>
-                        <th>Product Name</th>
-                        <th>Stock Quantity</th>
+                        <th>Product</th>
+                        <th>Category</th>
                         <th>Units Sold</th>
-                        <th>Recommendation</th>
+                        <th>Remaining Stock</th>
+                        <th>Status</th>
                     </tr>
                 </thead>
 
                 <tbody>
-                    <?php if (count($lowStockProducts) > 0): ?>
-
-                        <?php foreach ($lowStockProducts as $product): ?>
+                    <?php if (empty($lowStockProducts)): ?>
                         <tr>
-                            <td><?= e($product['name']) ?></td>
-                            <td><?= $product['stock'] ?></td>
-                            <td><?= $product['sold'] ?></td>
-                            <td><span class="status-low">Restock Required</span></td>
+                            <td colspan="5" class="empty-message">
+                                No low-stock products found.
+                            </td>
                         </tr>
-                        <?php endforeach; ?>
-
                     <?php else: ?>
-                        <tr>
-                            <td colspan="4">No low-stock products found.</td>
-                        </tr>
+                        <?php foreach ($lowStockProducts as $product): ?>
+                            <tr>
+                                <td><?php echo e($product['name']); ?></td>
+                                <td><?php echo e($product['category']); ?></td>
+                                <td><?php echo number_format($product['sold']); ?></td>
+                                <td><?php echo number_format($product['stock']); ?></td>
+                                <td>
+                                    <span class="stock-warning">Low Stock</span>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
                     <?php endif; ?>
                 </tbody>
             </table>
         </div>
-
     </section>
 
 </div>
@@ -317,10 +506,10 @@ require 'partials_header.php';
 
 <script>
 window.analyticsData = {
-    months: <?= json_encode($months) ?>,
-    revenue: <?= json_encode($monthlyValues) ?>,
-    categories: <?= json_encode(array_keys($categoryRevenue)) ?>,
-    categoryValues: <?= json_encode(array_values($categoryRevenue)) ?>
+    months: <?php echo json_encode($monthNames); ?>,
+    revenue: <?php echo json_encode($monthValues); ?>,
+    categories: <?php echo json_encode($chartCategoryLabels); ?>,
+    categoryRevenue: <?php echo json_encode($chartCategoryValues); ?>
 };
 </script>
 
