@@ -5,19 +5,12 @@ require_once 'config.php';
 $user = require_login($pdo);
 $pageTitle = 'Analytics';
 
-/*
-|--------------------------------------------------------------------------
-| Temporary sample data
-|--------------------------------------------------------------------------
-| We will connect this to the database after the group finalises its
-| database tables.
-*/
-
+// TEMPORARY SAMPLE DATA
 $sales = [
     ['amount' => 4500, 'status' => 'Completed', 'date' => '2026-07-10', 'category' => 'Food'],
     ['amount' => 3200, 'status' => 'Completed', 'date' => '2026-08-15', 'category' => 'Drinks'],
     ['amount' => 2800, 'status' => 'Completed', 'date' => '2026-09-12', 'category' => 'Clothing'],
-    ['amount' => 1500, 'status' => 'Pending',   'date' => '2026-10-08', 'category' => 'Food'],
+    ['amount' => 1500, 'status' => 'Pending', 'date' => '2026-10-08', 'category' => 'Food'],
     ['amount' => 5200, 'status' => 'Completed', 'date' => '2026-11-18', 'category' => 'Food'],
     ['amount' => 4100, 'status' => 'Completed', 'date' => '2026-12-05', 'category' => 'Drinks'],
     ['amount' => 1800, 'status' => 'Cancelled', 'date' => '2026-12-12', 'category' => 'Clothing'],
@@ -25,42 +18,38 @@ $sales = [
 ];
 
 $products = [
-    ['name' => 'Product A', 'stock' => 5,  'sold' => 120, 'category' => 'Food'],
-    ['name' => 'Product B', 'stock' => 25, 'sold' => 90,  'category' => 'Drinks'],
-    ['name' => 'Product C', 'stock' => 8,  'sold' => 75,  'category' => 'Clothing'],
-    ['name' => 'Product D', 'stock' => 40, 'sold' => 60,  'category' => 'Household'],
-    ['name' => 'Product E', 'stock' => 3,  'sold' => 45,  'category' => 'Food'],
-    ['name' => 'Product F', 'stock' => 18, 'sold' => 35,  'category' => 'Drinks'],
-    ['name' => 'Product G', 'stock' => 12, 'sold' => 25,  'category' => 'Clothing']
+    ['name' => 'Product A', 'stock' => 5, 'sold' => 120, 'category' => 'Food'],
+    ['name' => 'Product B', 'stock' => 25, 'sold' => 90, 'category' => 'Drinks'],
+    ['name' => 'Product C', 'stock' => 8, 'sold' => 75, 'category' => 'Clothing'],
+    ['name' => 'Product D', 'stock' => 40, 'sold' => 60, 'category' => 'Household'],
+    ['name' => 'Product E', 'stock' => 3, 'sold' => 45, 'category' => 'Food'],
+    ['name' => 'Product F', 'stock' => 18, 'sold' => 35, 'category' => 'Drinks'],
+    ['name' => 'Product G', 'stock' => 12, 'sold' => 25, 'category' => 'Clothing']
 ];
 
 $categories = ['Food', 'Drinks', 'Clothing', 'Household'];
 
-/*
-|--------------------------------------------------------------------------
-| Read and validate filters
-|--------------------------------------------------------------------------
-*/
-
+// GET FILTER VALUES
 $startDate = $_GET['start_date'] ?? '';
 $endDate = $_GET['end_date'] ?? '';
 $selectedCategory = $_GET['category'] ?? '';
 
-$isValidDate = function ($date) {
+function validAnalyticsDate($date)
+{
     if ($date === '') {
         return true;
     }
 
-    $parsedDate = DateTime::createFromFormat('Y-m-d', $date);
+    $parsed = DateTime::createFromFormat('Y-m-d', $date);
 
-    return $parsedDate && $parsedDate->format('Y-m-d') === $date;
-};
+    return $parsed && $parsed->format('Y-m-d') === $date;
+}
 
-if (!$isValidDate($startDate)) {
+if (!validAnalyticsDate($startDate)) {
     $startDate = '';
 }
 
-if (!$isValidDate($endDate)) {
+if (!validAnalyticsDate($endDate)) {
     $endDate = '';
 }
 
@@ -71,17 +60,12 @@ if (!in_array($selectedCategory, $categories, true)) {
 $filterError = '';
 
 if ($startDate !== '' && $endDate !== '' && $startDate > $endDate) {
-    $filterError = 'The start date must not be later than the end date.';
+    $filterError = 'Start date cannot be later than end date.';
     $startDate = '';
     $endDate = '';
 }
 
-/*
-|--------------------------------------------------------------------------
-| Apply filters to sales
-|--------------------------------------------------------------------------
-*/
-
+// APPLY FILTERS TO SALES
 $filteredSales = array_filter($sales, function ($sale) use (
     $startDate,
     $endDate,
@@ -102,69 +86,44 @@ $filteredSales = array_filter($sales, function ($sale) use (
     return true;
 });
 
-/*
-|--------------------------------------------------------------------------
-| Calculate dashboard statistics
-|--------------------------------------------------------------------------
-*/
-
-$completedSales = array_filter($filteredSales, function ($sale) {
+// COMPLETED SALES
+$completedSales = array_values(array_filter($filteredSales, function ($sale) {
     return $sale['status'] === 'Completed';
-});
+}));
 
-$totalRevenue = 0;
-foreach ($completedSales as $sale) {
-    $totalRevenue += $sale['amount'];
-}
-
+$totalRevenue = array_sum(array_column($completedSales, 'amount'));
 $totalSales = count($completedSales);
 $averageSales = $totalSales > 0 ? $totalRevenue / $totalSales : 0;
 
-/*
-|--------------------------------------------------------------------------
-| Filter products by category
-|--------------------------------------------------------------------------
-| Date filters apply to sales. Inventory figures are not date-based.
-*/
-
-$filteredProducts = array_filter($products, function ($product) use ($selectedCategory) {
+// PRODUCT FILTERS
+$filteredProducts = array_values(array_filter($products, function ($product) use ($selectedCategory) {
     return $selectedCategory === '' || $product['category'] === $selectedCategory;
-});
+}));
 
 $totalProducts = count($filteredProducts);
 
-$lowStockProducts = array_filter($filteredProducts, function ($product) {
+$lowStockProducts = array_values(array_filter($filteredProducts, function ($product) {
     return $product['stock'] <= 10;
-});
+}));
 
 $totalLowStock = count($lowStockProducts);
 
-/*
-|--------------------------------------------------------------------------
-| Product insights
-|--------------------------------------------------------------------------
-*/
-
+// PRODUCT INSIGHTS
 $bestProduct = null;
 $lowestProduct = null;
 
 if (!empty($filteredProducts)) {
-    $productList = array_values($filteredProducts);
+    $sortedProducts = $filteredProducts;
 
-    usort($productList, function ($a, $b) {
+    usort($sortedProducts, function ($a, $b) {
         return $b['sold'] <=> $a['sold'];
     });
 
-    $bestProduct = $productList[0];
-    $lowestProduct = $productList[count($productList) - 1];
+    $bestProduct = $sortedProducts[0];
+    $lowestProduct = $sortedProducts[count($sortedProducts) - 1];
 }
 
-/*
-|--------------------------------------------------------------------------
-| Category revenue
-|--------------------------------------------------------------------------
-*/
-
+// CATEGORY REVENUE
 $categoryRevenue = [];
 
 foreach ($completedSales as $sale) {
@@ -189,12 +148,7 @@ if (!empty($categoryRevenue)) {
     $lowestCategory = array_key_first($ascendingCategories);
 }
 
-/*
-|--------------------------------------------------------------------------
-| Monthly revenue
-|--------------------------------------------------------------------------
-*/
-
+// MONTHLY REVENUE
 $monthlyRevenue = [];
 
 foreach ($completedSales as $sale) {
@@ -216,12 +170,7 @@ if (!empty($monthlyRevenue)) {
     $highestMonth = array_search(max($monthlyRevenue), $monthlyRevenue);
 }
 
-/*
-|--------------------------------------------------------------------------
-| Prepare chart data
-|--------------------------------------------------------------------------
-*/
-
+// CHART DATA
 $chartCategoryLabels = array_keys($categoryRevenue);
 $chartCategoryValues = array_values($categoryRevenue);
 
@@ -237,7 +186,7 @@ require 'partials_header.php';
             <p class="eyebrow">VIZZY BUSINESS REPORT</p>
             <h1>Analytics Dashboard</h1>
             <p class="heading-description">
-                Monitor your business performance and discover useful insights.
+                Monitor your business performance and explore your sales data.
             </p>
         </div>
 
@@ -250,10 +199,8 @@ require 'partials_header.php';
     <!-- DASHBOARD FILTERS -->
     <section class="filter-panel">
         <div class="filter-heading">
-            <div>
-                <h2>Dashboard Filters</h2>
-                <p>Choose a date range or product category to filter your results.</p>
-            </div>
+            <h2>Dashboard Filters</h2>
+            <p>Filter your dashboard by date and product category.</p>
         </div>
 
         <?php if ($filterError !== ''): ?>
@@ -264,22 +211,14 @@ require 'partials_header.php';
 
             <div class="filter-field">
                 <label for="start_date">Start Date</label>
-                <input
-                    type="date"
-                    id="start_date"
-                    name="start_date"
-                    value="<?php echo e($startDate); ?>"
-                >
+                <input type="date" id="start_date" name="start_date"
+                    value="<?php echo e($startDate); ?>">
             </div>
 
             <div class="filter-field">
                 <label for="end_date">End Date</label>
-                <input
-                    type="date"
-                    id="end_date"
-                    name="end_date"
-                    value="<?php echo e($endDate); ?>"
-                >
+                <input type="date" id="end_date" name="end_date"
+                    value="<?php echo e($endDate); ?>">
             </div>
 
             <div class="filter-field">
@@ -288,10 +227,8 @@ require 'partials_header.php';
                     <option value="">All Categories</option>
 
                     <?php foreach ($categories as $category): ?>
-                        <option
-                            value="<?php echo e($category); ?>"
-                            <?php echo $selectedCategory === $category ? 'selected' : ''; ?>
-                        >
+                        <option value="<?php echo e($category); ?>"
+                            <?php echo $selectedCategory === $category ? 'selected' : ''; ?>>
                             <?php echo e($category); ?>
                         </option>
                     <?php endforeach; ?>
@@ -299,13 +236,8 @@ require 'partials_header.php';
             </div>
 
             <div class="filter-actions">
-                <button type="submit" class="filter-button">
-                    Apply Filters
-                </button>
-
-                <a href="analytics.php" class="reset-button">
-                    Reset
-                </a>
+                <button type="submit" class="filter-button">Apply Filters</button>
+                <a href="analytics.php" class="reset-button">Reset</a>
             </div>
 
         </form>
@@ -332,7 +264,7 @@ require 'partials_header.php';
             <div class="stat-icon">P</div>
             <p>Total Products</p>
             <h2><?php echo number_format($totalProducts); ?></h2>
-            <span>Products in selected category</span>
+            <span>Selected category</span>
         </div>
 
         <div class="stat-card">
@@ -352,13 +284,22 @@ require 'partials_header.php';
         <span>Average revenue per completed transaction</span>
     </section>
 
-    <!-- CHARTS -->
+    <!-- INTERACTIVE CHARTS -->
     <section class="charts-grid">
 
         <div class="panel">
             <div class="panel-heading">
                 <h2>Monthly Revenue</h2>
-                <p>Revenue from completed transactions</p>
+                <p>Explore revenue from completed transactions.</p>
+            </div>
+
+            <div class="chart-controls">
+                <label for="chartTypeSelector">Chart Type</label>
+
+                <select id="chartTypeSelector">
+                    <option value="bar">Bar Chart</option>
+                    <option value="line">Line Chart</option>
+                </select>
             </div>
 
             <div class="chart-container">
@@ -369,7 +310,7 @@ require 'partials_header.php';
         <div class="panel">
             <div class="panel-heading">
                 <h2>Revenue by Category</h2>
-                <p>Comparison of completed sales by category</p>
+                <p>Explore revenue distribution by category.</p>
             </div>
 
             <div class="chart-container">
@@ -379,13 +320,16 @@ require 'partials_header.php';
 
     </section>
 
+    <div id="chartInteractionMessage" class="chart-interaction-message">
+        Hover over or click a chart element to explore sales information.
+    </div>
+
     <!-- BUSINESS INSIGHTS -->
     <section class="insights-section">
+
         <div class="section-heading">
-            <div>
-                <p class="eyebrow">PERFORMANCE REVIEW</p>
-                <h2>Business Insights</h2>
-            </div>
+            <p class="eyebrow">PERFORMANCE REVIEW</p>
+            <h2>Business Insights</h2>
         </div>
 
         <div class="insights-grid">
@@ -394,11 +338,9 @@ require 'partials_header.php';
                 <span class="insight-label">Best-Selling Product</span>
                 <h3><?php echo $bestProduct ? e($bestProduct['name']) : 'No data'; ?></h3>
                 <p>
-                    <?php
-                    echo $bestProduct
+                    <?php echo $bestProduct
                         ? number_format($bestProduct['sold']) . ' units sold.'
-                        : 'No product information available.';
-                    ?>
+                        : 'No product information available.'; ?>
                 </p>
             </div>
 
@@ -406,11 +348,9 @@ require 'partials_header.php';
                 <span class="insight-label">Lowest-Selling Product</span>
                 <h3><?php echo $lowestProduct ? e($lowestProduct['name']) : 'No data'; ?></h3>
                 <p>
-                    <?php
-                    echo $lowestProduct
+                    <?php echo $lowestProduct
                         ? number_format($lowestProduct['sold']) . ' units sold.'
-                        : 'No product information available.';
-                    ?>
+                        : 'No product information available.'; ?>
                 </p>
             </div>
 
@@ -418,11 +358,9 @@ require 'partials_header.php';
                 <span class="insight-label">Top Revenue Category</span>
                 <h3><?php echo $topCategory ? e($topCategory) : 'No data'; ?></h3>
                 <p>
-                    <?php
-                    echo $topCategory
+                    <?php echo $topCategory
                         ? 'RM ' . number_format($categoryRevenue[$topCategory], 2) . ' revenue.'
-                        : 'No completed sales for this selection.';
-                    ?>
+                        : 'No completed sales available.'; ?>
                 </p>
             </div>
 
@@ -430,27 +368,22 @@ require 'partials_header.php';
                 <span class="insight-label">Lowest Revenue Category</span>
                 <h3><?php echo $lowestCategory ? e($lowestCategory) : 'No data'; ?></h3>
                 <p>
-                    <?php
-                    echo $lowestCategory
+                    <?php echo $lowestCategory
                         ? 'RM ' . number_format($categoryRevenue[$lowestCategory], 2) . ' revenue.'
-                        : 'No completed sales for this selection.';
-                    ?>
+                        : 'No completed sales available.'; ?>
                 </p>
             </div>
 
             <div class="insight-card">
                 <span class="insight-label">Highest Revenue Month</span>
                 <h3><?php echo $highestMonth ? e($highestMonth) : 'No data'; ?></h3>
-                <p>Based on the selected date range and category.</p>
+                <p>Based on the selected filters.</p>
             </div>
 
             <div class="insight-card">
                 <span class="insight-label">Filtered Transactions</span>
                 <h3><?php echo count($filteredSales); ?></h3>
-                <p>
-                    Includes completed, pending and cancelled transactions
-                    matching the selected filters.
-                </p>
+                <p>Transactions matching your selected filters.</p>
             </div>
 
         </div>
@@ -458,13 +391,15 @@ require 'partials_header.php';
 
     <!-- LOW STOCK TABLE -->
     <section class="panel restock-panel">
+
         <div class="panel-heading">
             <h2>Low Stock Products</h2>
-            <p>Products that may require restocking</p>
+            <p>Products that may require restocking.</p>
         </div>
 
         <div class="table-wrapper">
             <table class="restock-table">
+
                 <thead>
                     <tr>
                         <th>Product</th>
@@ -489,19 +424,19 @@ require 'partials_header.php';
                                 <td><?php echo e($product['category']); ?></td>
                                 <td><?php echo number_format($product['sold']); ?></td>
                                 <td><?php echo number_format($product['stock']); ?></td>
-                                <td>
-                                    <span class="stock-warning">Low Stock</span>
-                                </td>
+                                <td><span class="stock-warning">Low Stock</span></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </tbody>
+
             </table>
         </div>
     </section>
 
 </div>
 
+<!-- CHART.JS -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
