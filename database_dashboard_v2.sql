@@ -1,0 +1,18 @@
+USE vizzy_db;
+
+ALTER TABLE dashboards ADD COLUMN deleted_at DATETIME NULL DEFAULT NULL;
+ALTER TABLE datasets ADD COLUMN source_type ENUM('csv','excel','google_public','google_oauth') NOT NULL DEFAULT 'csv';
+ALTER TABLE datasets ADD COLUMN source_url TEXT NULL;
+ALTER TABLE datasets ADD COLUMN content_json LONGTEXT NULL;
+
+CREATE TABLE IF NOT EXISTS google_tokens (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL UNIQUE,
+  access_token TEXT NOT NULL,
+  refresh_token TEXT NULL,
+  expires_at BIGINT NOT NULL DEFAULT 0,
+  scope TEXT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_google_tokens_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
