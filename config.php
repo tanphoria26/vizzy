@@ -4,7 +4,7 @@ declare(strict_types=1);
 session_start();
 
 define('APP_NAME', 'VIZZY');
-define('BASE_URL', 'http://localhost/vizzy'); // Change this if your project folder/URL is different.
+define('BASE_URL', 'http://localhost/vizzy-main'); // Match the folder name inside htdocs.
 define('DB_HOST', '127.0.0.1');
 define('DB_NAME', 'vizzy_db');
 define('DB_USER', 'root');
