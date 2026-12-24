@@ -11,10 +11,7 @@ $stats = [
     'favorites' => 0
 ];
 
-// ========================================
 // DASHBOARD STATISTICS
-// ========================================
-
 $stmt = $pdo->prepare(
     'SELECT COUNT(*) FROM dashboards
      WHERE user_id = ? AND deleted_at IS NULL'
@@ -22,26 +19,24 @@ $stmt = $pdo->prepare(
 $stmt->execute([$user['id']]);
 $stats['dashboards'] = (int)$stmt->fetchColumn();
 
-// Total datasets
+// DATASET STATISTICS
 $stmt = $pdo->prepare(
     'SELECT COUNT(*) FROM datasets WHERE user_id = ?'
 );
 $stmt->execute([$user['id']]);
 $stats['datasets'] = (int)$stmt->fetchColumn();
 
-// Favourite dashboards
+// FAVOURITE DASHBOARDS
 $stmt = $pdo->prepare(
     'SELECT COUNT(*) FROM dashboards
-     WHERE user_id = ? AND is_favorite = 1
+     WHERE user_id = ?
+     AND is_favorite = 1
      AND deleted_at IS NULL'
 );
 $stmt->execute([$user['id']]);
 $stats['favorites'] = (int)$stmt->fetchColumn();
 
-// ========================================
 // RECENT DASHBOARDS
-// ========================================
-
 $stmt = $pdo->prepare(
     'SELECT id, title, template_key, updated_at, is_favorite
      FROM dashboards
@@ -50,22 +45,20 @@ $stmt = $pdo->prepare(
      LIMIT 4'
 );
 $stmt->execute([$user['id']]);
-$recentDashboards = $stmt->fetchAll();
+$recentDashboards = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// ========================================
 // RECENT DATASETS
-// ========================================
-
+// Use actual database column names.
 $stmt = $pdo->prepare(
-    'SELECT id, dataset_name, original_filename,
-            file_type, uploaded_at
+    'SELECT id, file_name, data_type, source_type,
+            row_count, created_at
      FROM datasets
      WHERE user_id = ?
-     ORDER BY uploaded_at DESC
+     ORDER BY created_at DESC
      LIMIT 4'
 );
 $stmt->execute([$user['id']]);
-$recentDatasets = $stmt->fetchAll();
+$recentDatasets = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 require 'partials_header.php';
 ?>
@@ -90,11 +83,15 @@ require 'partials_header.php';
             <span>▦</span> My Dashboards
         </a>
 
+        <a class="side-link" href="analytics.php">
+    <span>▥</span> Analytics
+</a>
+
         <a class="side-link" href="templates.php">
             <span>▧</span> Templates
         </a>
 
-        <a class="side-link" href="upload_dataset.php">
+        <a class="side-link" href="data_upload.php">
             <span>⇧</span> Upload Dataset
         </a>
 
@@ -120,7 +117,6 @@ require 'partials_header.php';
 
     </aside>
 
-
     <main class="dash-main">
 
         <div class="dash-topline">
@@ -139,7 +135,7 @@ require 'partials_header.php';
 
             <div class="top-actions">
 
-                <a class="btn-outline" href="upload_dataset.php">
+                <a class="btn-outline" href="data_upload.php">
                     ⇧ Upload dataset
                 </a>
 
@@ -155,9 +151,7 @@ require 'partials_header.php';
 
         </div>
 
-
         <?php show_flash(); ?>
-
 
         <!-- WELCOME SECTION -->
 
@@ -210,7 +204,6 @@ require 'partials_header.php';
 
         </section>
 
-
         <!-- KPI STATISTICS -->
 
         <section class="kpi-grid">
@@ -230,7 +223,6 @@ require 'partials_header.php';
 
             </article>
 
-
             <article class="kpi-card">
 
                 <div class="kpi-head">
@@ -245,7 +237,6 @@ require 'partials_header.php';
                 <small>Files in your workspace</small>
 
             </article>
-
 
             <article class="kpi-card">
 
@@ -262,7 +253,6 @@ require 'partials_header.php';
 
             </article>
 
-
             <article class="kpi-card">
 
                 <div class="kpi-head">
@@ -277,7 +267,6 @@ require 'partials_header.php';
             </article>
 
         </section>
-
 
         <!-- RECENT DASHBOARDS -->
 
@@ -295,7 +284,6 @@ require 'partials_header.php';
                 </a>
 
             </div>
-
 
             <?php if ($recentDashboards): ?>
 
@@ -368,7 +356,6 @@ require 'partials_header.php';
 
         </section>
 
-
         <!-- RECENT DATASETS -->
 
         <section class="section-block">
@@ -380,12 +367,11 @@ require 'partials_header.php';
                     <p>Your latest uploaded business data.</p>
                 </div>
 
-                <a href="upload_dataset.php" class="text-link">
+                <a href="data_upload.php" class="text-link">
                     Manage datasets →
                 </a>
 
             </div>
-
 
             <div class="dataset-panel">
 
@@ -393,26 +379,33 @@ require 'partials_header.php';
 
                     <?php foreach ($recentDatasets as $ds): ?>
 
+                        <?php
+                        $extension = strtolower(
+                            pathinfo($ds['file_name'], PATHINFO_EXTENSION)
+                        );
+                        ?>
+
                         <div class="dataset-row">
 
                             <div class="file-icon">
-                                <?= strtoupper(e($ds['file_type'])) ?>
+                                <?= strtoupper(e($extension ?: 'FILE')) ?>
                             </div>
 
                             <div class="dataset-info">
 
                                 <strong>
-                                    <?= e($ds['dataset_name']) ?>
+                                    <?= e($ds['file_name']) ?>
                                 </strong>
 
                                 <small>
-                                    <?= e(ucwords(str_replace('_', ' ', $ds['file_type']))) ?>
+                                    <?= number_format((int)$ds['row_count']) ?>
+                                    records
                                 </small>
 
                             </div>
 
                             <time>
-                                <?= date('d M Y', strtotime($ds['uploaded_at'])) ?>
+                                <?= date('d M Y', strtotime($ds['created_at'])) ?>
                             </time>
 
                         </div>
