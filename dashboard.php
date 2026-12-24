@@ -83,6 +83,10 @@ require 'partials_header.php';
             <span>▦</span> My Dashboards
         </a>
 
+        <a class="side-link" href="analytics.php">
+    <span>▥</span> Analytics
+</a>
+
         <a class="side-link" href="templates.php">
             <span>▧</span> Templates
         </a>
