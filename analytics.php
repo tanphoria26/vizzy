@@ -29,7 +29,7 @@ $products = [
 
 $categories = ['Food', 'Drinks', 'Clothing', 'Household'];
 
-// GET FILTER VALUES
+// FILTER VALUES
 $startDate = $_GET['start_date'] ?? '';
 $endDate = $_GET['end_date'] ?? '';
 $selectedCategory = $_GET['category'] ?? '';
@@ -65,8 +65,8 @@ if ($startDate !== '' && $endDate !== '' && $startDate > $endDate) {
     $endDate = '';
 }
 
-// APPLY FILTERS TO SALES
-$filteredSales = array_filter($sales, function ($sale) use (
+// APPLY SALES FILTERS
+$filteredSales = array_values(array_filter($sales, function ($sale) use (
     $startDate,
     $endDate,
     $selectedCategory
@@ -84,18 +84,18 @@ $filteredSales = array_filter($sales, function ($sale) use (
     }
 
     return true;
-});
+}));
 
-// COMPLETED SALES
 $completedSales = array_values(array_filter($filteredSales, function ($sale) {
     return $sale['status'] === 'Completed';
 }));
 
+// STATISTICS
 $totalRevenue = array_sum(array_column($completedSales, 'amount'));
 $totalSales = count($completedSales);
 $averageSales = $totalSales > 0 ? $totalRevenue / $totalSales : 0;
 
-// PRODUCT FILTERS
+// PRODUCT INFORMATION
 $filteredProducts = array_values(array_filter($products, function ($product) use ($selectedCategory) {
     return $selectedCategory === '' || $product['category'] === $selectedCategory;
 }));
@@ -170,7 +170,6 @@ if (!empty($monthlyRevenue)) {
     $highestMonth = array_search(max($monthlyRevenue), $monthlyRevenue);
 }
 
-// CHART DATA
 $chartCategoryLabels = array_keys($categoryRevenue);
 $chartCategoryValues = array_values($categoryRevenue);
 
@@ -190,254 +189,273 @@ require 'partials_header.php';
             </p>
         </div>
 
-        <div class="report-label">
-            <span class="report-dot"></span>
-            Business Overview
+        <div class="export-buttons">
+            <button type="button" id="exportPdf" class="export-button">
+                Download PDF
+            </button>
+
+            <button type="button" id="exportPng" class="export-button secondary">
+                Download PNG
+            </button>
         </div>
     </div>
 
-    <!-- DASHBOARD FILTERS -->
-    <section class="filter-panel">
-        <div class="filter-heading">
-            <h2>Dashboard Filters</h2>
-            <p>Filter your dashboard by date and product category.</p>
+    <!-- EXPORT AREA -->
+    <div id="analyticsExportArea">
+
+        <div class="export-report-heading">
+            <p class="eyebrow">VIZZY BUSINESS REPORT</p>
+            <h2>Analytics Dashboard Report</h2>
+            <p>Generated on <?php echo date('d M Y'); ?></p>
         </div>
 
-        <?php if ($filterError !== ''): ?>
-            <p class="filter-error"><?php echo e($filterError); ?></p>
-        <?php endif; ?>
-
-        <form method="GET" action="analytics.php" class="filter-form">
-
-            <div class="filter-field">
-                <label for="start_date">Start Date</label>
-                <input type="date" id="start_date" name="start_date"
-                    value="<?php echo e($startDate); ?>">
+        <!-- FILTERS -->
+        <section class="filter-panel">
+            <div class="filter-heading">
+                <h2>Dashboard Filters</h2>
+                <p>Filter your dashboard by date and product category.</p>
             </div>
 
-            <div class="filter-field">
-                <label for="end_date">End Date</label>
-                <input type="date" id="end_date" name="end_date"
-                    value="<?php echo e($endDate); ?>">
-            </div>
+            <?php if ($filterError !== ''): ?>
+                <p class="filter-error"><?php echo e($filterError); ?></p>
+            <?php endif; ?>
 
-            <div class="filter-field">
-                <label for="category">Product Category</label>
-                <select id="category" name="category">
-                    <option value="">All Categories</option>
+            <form method="GET" action="analytics.php" class="filter-form">
 
-                    <?php foreach ($categories as $category): ?>
-                        <option value="<?php echo e($category); ?>"
-                            <?php echo $selectedCategory === $category ? 'selected' : ''; ?>>
-                            <?php echo e($category); ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
+                <div class="filter-field">
+                    <label for="start_date">Start Date</label>
+                    <input type="date" id="start_date" name="start_date"
+                        value="<?php echo e($startDate); ?>">
+                </div>
 
-            <div class="filter-actions">
-                <button type="submit" class="filter-button">Apply Filters</button>
-                <a href="analytics.php" class="reset-button">Reset</a>
-            </div>
+                <div class="filter-field">
+                    <label for="end_date">End Date</label>
+                    <input type="date" id="end_date" name="end_date"
+                        value="<?php echo e($endDate); ?>">
+                </div>
 
-        </form>
-    </section>
+                <div class="filter-field">
+                    <label for="category">Product Category</label>
+                    <select id="category" name="category">
+                        <option value="">All Categories</option>
 
-    <!-- STATISTICS -->
-    <section class="stats-grid">
-
-        <div class="stat-card">
-            <div class="stat-icon">RM</div>
-            <p>Total Revenue</p>
-            <h2>RM <?php echo number_format($totalRevenue, 2); ?></h2>
-            <span>Completed sales only</span>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-icon">#</div>
-            <p>Total Sales</p>
-            <h2><?php echo number_format($totalSales); ?></h2>
-            <span>Completed transactions</span>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-icon">P</div>
-            <p>Total Products</p>
-            <h2><?php echo number_format($totalProducts); ?></h2>
-            <span>Selected category</span>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-icon">!</div>
-            <p>Low Stock Products</p>
-            <h2><?php echo number_format($totalLowStock); ?></h2>
-            <span>Stock level of 10 or below</span>
-        </div>
-
-    </section>
-
-    <section class="average-card">
-        <div>
-            <p>Average Sales Value</p>
-            <h2>RM <?php echo number_format($averageSales, 2); ?></h2>
-        </div>
-        <span>Average revenue per completed transaction</span>
-    </section>
-
-    <!-- INTERACTIVE CHARTS -->
-    <section class="charts-grid">
-
-        <div class="panel">
-            <div class="panel-heading">
-                <h2>Monthly Revenue</h2>
-                <p>Explore revenue from completed transactions.</p>
-            </div>
-
-            <div class="chart-controls">
-                <label for="chartTypeSelector">Chart Type</label>
-
-                <select id="chartTypeSelector">
-                    <option value="bar">Bar Chart</option>
-                    <option value="line">Line Chart</option>
-                </select>
-            </div>
-
-            <div class="chart-container">
-                <canvas id="monthlyRevenueChart"></canvas>
-            </div>
-        </div>
-
-        <div class="panel">
-            <div class="panel-heading">
-                <h2>Revenue by Category</h2>
-                <p>Explore revenue distribution by category.</p>
-            </div>
-
-            <div class="chart-container">
-                <canvas id="categoryRevenueChart"></canvas>
-            </div>
-        </div>
-
-    </section>
-
-    <div id="chartInteractionMessage" class="chart-interaction-message">
-        Hover over or click a chart element to explore sales information.
-    </div>
-
-    <!-- BUSINESS INSIGHTS -->
-    <section class="insights-section">
-
-        <div class="section-heading">
-            <p class="eyebrow">PERFORMANCE REVIEW</p>
-            <h2>Business Insights</h2>
-        </div>
-
-        <div class="insights-grid">
-
-            <div class="insight-card">
-                <span class="insight-label">Best-Selling Product</span>
-                <h3><?php echo $bestProduct ? e($bestProduct['name']) : 'No data'; ?></h3>
-                <p>
-                    <?php echo $bestProduct
-                        ? number_format($bestProduct['sold']) . ' units sold.'
-                        : 'No product information available.'; ?>
-                </p>
-            </div>
-
-            <div class="insight-card">
-                <span class="insight-label">Lowest-Selling Product</span>
-                <h3><?php echo $lowestProduct ? e($lowestProduct['name']) : 'No data'; ?></h3>
-                <p>
-                    <?php echo $lowestProduct
-                        ? number_format($lowestProduct['sold']) . ' units sold.'
-                        : 'No product information available.'; ?>
-                </p>
-            </div>
-
-            <div class="insight-card">
-                <span class="insight-label">Top Revenue Category</span>
-                <h3><?php echo $topCategory ? e($topCategory) : 'No data'; ?></h3>
-                <p>
-                    <?php echo $topCategory
-                        ? 'RM ' . number_format($categoryRevenue[$topCategory], 2) . ' revenue.'
-                        : 'No completed sales available.'; ?>
-                </p>
-            </div>
-
-            <div class="insight-card">
-                <span class="insight-label">Lowest Revenue Category</span>
-                <h3><?php echo $lowestCategory ? e($lowestCategory) : 'No data'; ?></h3>
-                <p>
-                    <?php echo $lowestCategory
-                        ? 'RM ' . number_format($categoryRevenue[$lowestCategory], 2) . ' revenue.'
-                        : 'No completed sales available.'; ?>
-                </p>
-            </div>
-
-            <div class="insight-card">
-                <span class="insight-label">Highest Revenue Month</span>
-                <h3><?php echo $highestMonth ? e($highestMonth) : 'No data'; ?></h3>
-                <p>Based on the selected filters.</p>
-            </div>
-
-            <div class="insight-card">
-                <span class="insight-label">Filtered Transactions</span>
-                <h3><?php echo count($filteredSales); ?></h3>
-                <p>Transactions matching your selected filters.</p>
-            </div>
-
-        </div>
-    </section>
-
-    <!-- LOW STOCK TABLE -->
-    <section class="panel restock-panel">
-
-        <div class="panel-heading">
-            <h2>Low Stock Products</h2>
-            <p>Products that may require restocking.</p>
-        </div>
-
-        <div class="table-wrapper">
-            <table class="restock-table">
-
-                <thead>
-                    <tr>
-                        <th>Product</th>
-                        <th>Category</th>
-                        <th>Units Sold</th>
-                        <th>Remaining Stock</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    <?php if (empty($lowStockProducts)): ?>
-                        <tr>
-                            <td colspan="5" class="empty-message">
-                                No low-stock products found.
-                            </td>
-                        </tr>
-                    <?php else: ?>
-                        <?php foreach ($lowStockProducts as $product): ?>
-                            <tr>
-                                <td><?php echo e($product['name']); ?></td>
-                                <td><?php echo e($product['category']); ?></td>
-                                <td><?php echo number_format($product['sold']); ?></td>
-                                <td><?php echo number_format($product['stock']); ?></td>
-                                <td><span class="stock-warning">Low Stock</span></td>
-                            </tr>
+                        <?php foreach ($categories as $category): ?>
+                            <option value="<?php echo e($category); ?>"
+                                <?php echo $selectedCategory === $category ? 'selected' : ''; ?>>
+                                <?php echo e($category); ?>
+                            </option>
                         <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
+                    </select>
+                </div>
 
-            </table>
+                <div class="filter-actions">
+                    <button type="submit" class="filter-button">Apply Filters</button>
+                    <a href="analytics.php" class="reset-button">Reset</a>
+                </div>
+
+            </form>
+        </section>
+
+        <!-- STATISTICS -->
+        <section class="stats-grid">
+
+            <div class="stat-card">
+                <div class="stat-icon">RM</div>
+                <p>Total Revenue</p>
+                <h2>RM <?php echo number_format($totalRevenue, 2); ?></h2>
+                <span>Completed sales only</span>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon">#</div>
+                <p>Total Sales</p>
+                <h2><?php echo number_format($totalSales); ?></h2>
+                <span>Completed transactions</span>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon">P</div>
+                <p>Total Products</p>
+                <h2><?php echo number_format($totalProducts); ?></h2>
+                <span>Selected category</span>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon">!</div>
+                <p>Low Stock Products</p>
+                <h2><?php echo number_format($totalLowStock); ?></h2>
+                <span>Stock level of 10 or below</span>
+            </div>
+
+        </section>
+
+        <section class="average-card">
+            <div>
+                <p>Average Sales Value</p>
+                <h2>RM <?php echo number_format($averageSales, 2); ?></h2>
+            </div>
+            <span>Average revenue per completed transaction</span>
+        </section>
+
+        <!-- CHARTS -->
+        <section class="charts-grid">
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h2>Monthly Revenue</h2>
+                    <p>Explore revenue from completed transactions.</p>
+                </div>
+
+                <div class="chart-controls">
+                    <label for="chartTypeSelector">Chart Type</label>
+
+                    <select id="chartTypeSelector">
+                        <option value="bar">Bar Chart</option>
+                        <option value="line">Line Chart</option>
+                    </select>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="monthlyRevenueChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h2>Revenue by Category</h2>
+                    <p>Explore revenue distribution by category.</p>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="categoryRevenueChart"></canvas>
+                </div>
+            </div>
+
+        </section>
+
+        <div id="chartInteractionMessage" class="chart-interaction-message">
+            Hover over or click a chart element to explore sales information.
         </div>
-    </section>
+
+        <!-- BUSINESS INSIGHTS -->
+        <section class="insights-section">
+
+            <div class="section-heading">
+                <p class="eyebrow">PERFORMANCE REVIEW</p>
+                <h2>Business Insights</h2>
+            </div>
+
+            <div class="insights-grid">
+
+                <div class="insight-card">
+                    <span class="insight-label">Best-Selling Product</span>
+                    <h3><?php echo $bestProduct ? e($bestProduct['name']) : 'No data'; ?></h3>
+                    <p>
+                        <?php echo $bestProduct
+                            ? number_format($bestProduct['sold']) . ' units sold.'
+                            : 'No product information available.'; ?>
+                    </p>
+                </div>
+
+                <div class="insight-card">
+                    <span class="insight-label">Lowest-Selling Product</span>
+                    <h3><?php echo $lowestProduct ? e($lowestProduct['name']) : 'No data'; ?></h3>
+                    <p>
+                        <?php echo $lowestProduct
+                            ? number_format($lowestProduct['sold']) . ' units sold.'
+                            : 'No product information available.'; ?>
+                    </p>
+                </div>
+
+                <div class="insight-card">
+                    <span class="insight-label">Top Revenue Category</span>
+                    <h3><?php echo $topCategory ? e($topCategory) : 'No data'; ?></h3>
+                    <p>
+                        <?php echo $topCategory
+                            ? 'RM ' . number_format($categoryRevenue[$topCategory], 2) . ' revenue.'
+                            : 'No completed sales available.'; ?>
+                    </p>
+                </div>
+
+                <div class="insight-card">
+                    <span class="insight-label">Lowest Revenue Category</span>
+                    <h3><?php echo $lowestCategory ? e($lowestCategory) : 'No data'; ?></h3>
+                    <p>
+                        <?php echo $lowestCategory
+                            ? 'RM ' . number_format($categoryRevenue[$lowestCategory], 2) . ' revenue.'
+                            : 'No completed sales available.'; ?>
+                    </p>
+                </div>
+
+                <div class="insight-card">
+                    <span class="insight-label">Highest Revenue Month</span>
+                    <h3><?php echo $highestMonth ? e($highestMonth) : 'No data'; ?></h3>
+                    <p>Based on the selected filters.</p>
+                </div>
+
+                <div class="insight-card">
+                    <span class="insight-label">Filtered Transactions</span>
+                    <h3><?php echo count($filteredSales); ?></h3>
+                    <p>Transactions matching your selected filters.</p>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- LOW STOCK TABLE -->
+        <section class="panel restock-panel">
+
+            <div class="panel-heading">
+                <h2>Low Stock Products</h2>
+                <p>Products that may require restocking.</p>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="restock-table">
+
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Category</th>
+                            <th>Units Sold</th>
+                            <th>Remaining Stock</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <?php if (empty($lowStockProducts)): ?>
+                            <tr>
+                                <td colspan="5" class="empty-message">
+                                    No low-stock products found.
+                                </td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($lowStockProducts as $product): ?>
+                                <tr>
+                                    <td><?php echo e($product['name']); ?></td>
+                                    <td><?php echo e($product['category']); ?></td>
+                                    <td><?php echo number_format($product['sold']); ?></td>
+                                    <td><?php echo number_format($product['stock']); ?></td>
+                                    <td><span class="stock-warning">Low Stock</span></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+
+                </table>
+            </div>
+        </section>
+
+    </div>
+    <!-- END EXPORT AREA -->
 
 </div>
 
-<!-- CHART.JS -->
+<!-- EXTERNAL LIBRARIES -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
 <script>
 window.analyticsData = {
