@@ -3,9 +3,7 @@ require_once __DIR__ . '/config.php';
 
 $user = require_login($pdo);
 
-// ========================================
 // LOAD THE LOGGED-IN USER'S CSV AND EXCEL DATASETS
-// ========================================
 $stmt = $pdo->prepare("
     SELECT
         id,
@@ -981,9 +979,7 @@ document.addEventListener('DOMContentLoaded', function () {
         );
     });
 
-    // ========================================
     // ADVANCED MULTI-CHART BUILDER
-    // ========================================
     let additionalChartCounter = 0;
     const additionalChartInstances = new Map();
     const additionalChartsContainer = document.getElementById('additionalCharts');
