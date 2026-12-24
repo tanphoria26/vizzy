@@ -1,0 +1,24 @@
+VIZZY - HOMEPAGE & DASHBOARD MANAGEMENT MODULE
+
+Included pages:
+- dashboard.php: Home page with welcome message, KPI summary, recent dashboards and recent datasets.
+- my_dashboards.php: Dashboard cards, search, sorting, favourites, rename, duplicate and delete.
+- templates.php: Template gallery, categories, preview and Use Template.
+- upload_dataset.php: CSV upload for sales records, product sales and monthly revenue (5 MB limit).
+- dashboard_view.php: Example sales/business analytics dashboard with KPI cards, monthly sales trend, category pie chart, best-selling products, profit & loss and order fulfilment flow.
+- dashboard_actions.php: Secure, owner-scoped dashboard actions using POST, PDO and CSRF validation.
+- assets/dashboard.css and assets/dashboard.js.
+
+INSTALLATION
+1. Keep these files inside the existing vizzy-main project folder.
+2. Copy the contents of assets/ into your existing assets/ folder. Do not overwrite your original assets/style.css.
+3. Import database_dashboard.sql using phpMyAdmin AFTER importing the original database.sql.
+4. Ensure the original config.php and login system are working.
+5. Sign in and open dashboard.php.
+
+IMPORTANT
+- dashboard_view.php currently shows clearly labelled illustrative demo figures, not live uploaded data.
+- The datasets table stores uploaded dataset metadata and uploaded CSV files are saved under uploads/datasets. This module's Home page displays datasets once other team members' upload function inserts rows into datasets.
+- CSV upload is included and records the dataset file, category and row count. Mapping CSV columns into live chart values and the full Dashboard Builder integration still depend on the team’s data-processing and builder modules. The template action creates a dashboard record with its template_key so the Builder can load the selected layout.
+- The sales analytics page uses Chart.js from jsDelivr CDN, so an internet connection is required for charts.
+- Existing VIZZY account pages and original style.css are retained.

@@ -1,0 +1,33 @@
+VIZZY – GOOGLE SHEETS + RECYCLE BIN SETUP
+
+1. BACK UP YOUR DATABASE AND PROJECT FOLDER BEFORE UPDATING.
+2. Copy the updated vizzy-main folder into htdocs (replace the previous VIZZY files after backup).
+3. In phpMyAdmin, select vizzy_db and run database_dashboard_v2.sql AFTER the original database_dashboard.sql has already been imported.
+   This migration adds deleted_at to dashboards, Google Sheets source metadata, stored imported rows, and the Google OAuth token table.
+4. Public Google Sheets:
+   - In Google Sheets, choose Share > General access > Anyone with the link > Viewer.
+   - In VIZZY, open Templates > Connect Google Sheets, paste the sheet URL, select a dataset category, and import.
+5. Private Google Sheets (OAuth):
+   - Open Google Cloud Console and create an OAuth Client ID of type Web application.
+   - Enable Google Sheets API for the project.
+   - Add this authorised redirect URI exactly: http://localhost/vizzy-main/google_oauth.php
+   - Put the Client ID and Client Secret into google_config.php.
+   - If the VIZZY folder URL is different, update GOOGLE_REDIRECT_URI in google_config.php and use the same URI in Google Cloud Console.
+   - For production, use HTTPS and a production redirect URI. Do not publish google_config.php or commit real secrets to a public repository.
+   - Click Connect Google account, approve read-only access, then paste the private spreadsheet URL and import it.
+6. Templates:
+   - Import a Google Sheet or CSV first.
+   - Go to Templates and click Use template. The latest imported dataset will be linked to the new dashboard.
+   - Open the dashboard to see imported KPIs, charts and a data preview. The import is a snapshot; import again to refresh it.
+7. Recycle Bin:
+   - Use My Dashboards > ••• > Move to Recycle Bin.
+   - Open Recycle Bin to restore the dashboard or delete it permanently.
+
+DATA FORMAT NOTES
+- The first row must contain column headings; each following row is a record.
+- Dashboard visualisation currently identifies the first numeric column for generic totals and charts. For clearer results, include a text/category column first and a numeric sales/revenue/quantity column.
+- Values are imported as a snapshot, not continuously synchronised. A refresh/scheduled sync feature would require a further background-sync implementation.
+- OAuth requires internet access, PHP URL fopen (or cURL alternative), and valid Google Cloud credentials.
+
+DATABASE MIGRATION NOTE
+The v2 SQL is a one-time migration and assumes the original VIZZY database and database_dashboard.sql tables already exist. Do not run it repeatedly because standard ALTER TABLE statements will report duplicate columns after a successful run.

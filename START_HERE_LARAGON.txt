@@ -1,0 +1,85 @@
+VIZZY — PANDUAN PASANG LARAGON
+================================
+
+PENTING: Guna folder ini sebagai projek VIZZY baharu. Pastikan fail index.php,
+config.php, templates.php dan template_setup.php berada terus dalam folder
+C:\laragon\www\vizzy-main\ (bukan di dalam folder vizzy-main\vizzy-main\).
+
+A. PASANG FAIL
+1. Tutup tab VIZZY lama.
+2. Dalam C:\laragon\www\, rename folder lama vizzy-main kepada vizzy-main-backup.
+3. Extract ZIP ini.
+4. Copy folder vizzy-main yang diekstrak ke C:\laragon\www\vizzy-main\.
+5. Semak bahawa fail berikut wujud:
+   C:\laragon\www\vizzy-main\index.php
+   C:\laragon\www\vizzy-main\templates.php
+   C:\laragon\www\vizzy-main\template_setup.php
+   C:\laragon\www\vizzy-main\profile.php
+
+B. DATABASE
+1. Buka Laragon dan klik Start All.
+2. Klik Menu > Database > phpMyAdmin (atau buka http://localhost/phpmyadmin/).
+3. Pilih tab Import dan import fail INSTALL_ALL.sql dari folder projek.
+4. Fail ini mencipta/menyediakan database vizzy_db dan jadual VIZZY.
+5. Jika MySQL root anda mempunyai password, edit DB_PASS dalam config.php.
+
+Nota: Buat backup database dahulu. Jika anda sudah mempunyai jadual dashboards/datasets
+daripada versi VIZZY lama, import INSTALL_ALL.sql dahulu, kemudian import
+MIGRATE_EXISTING_DATABASE.sql untuk menambah lajur yang belum wujud. Jika database
+anda hanya mempunyai users, password_resets dan notifications, INSTALL_ALL.sql sahaja
+mencukupi.
+
+C. EXCEL .XLSX
+1. Pastikan Composer tersedia dalam Laragon (Menu > Tools > Quick add > Composer,
+   jika pilihan itu ada), atau pasang Composer untuk Windows.
+2. Buka Terminal Laragon.
+3. Jalankan:
+   cd C:\laragon\www\vizzy-main
+   composer install
+4. Pastikan folder vendor muncul dan vendor/autoload.php wujud.
+
+CSV boleh diimport tanpa Composer. Fail Excel .xlsx memerlukan PhpSpreadsheet melalui
+Composer. Fail .xls lama perlu disimpan semula sebagai .xlsx.
+
+D. BUKA VIZZY
+Buka:
+http://localhost/vizzy-main/
+
+Daftar akaun atau log masuk. Kemudian:
+Dashboard > Templates > pilih template > Use template > isi nama dashboard > pilih
+fail .xlsx atau .csv > Generate dashboard.
+
+Laluan terus ke halaman template:
+http://localhost/vizzy-main/templates.php
+
+Laluan terus ke borang upload template (contoh Sales Overview):
+http://localhost/vizzy-main/template_setup.php?template=sales_overview
+
+E. FORMAT EXCEL YANG DISOKONG
+- Hanya worksheet aktif/pertama yang dibaca.
+- Baris pertama mesti mengandungi nama lajur (contoh: Date, Product, Quantity, Revenue).
+- Baris seterusnya ialah rekod data.
+- Maksimum 15 MB dan 20,000 baris.
+- Masukkan sekurang-kurangnya satu lajur nombor untuk carta dan ringkasan.
+
+F. JIKA PAPARAN LAMA MASIH MUNCUL
+- Pastikan alamat browser ialah http://localhost/vizzy-main/ (bukan domain/folder lain).
+- Semak bahawa C:\laragon\www\vizzy-main\templates.php wujud dan mengandungi
+  perkataan "template_setup.php".
+- Tekan Ctrl + F5 untuk hard refresh.
+- Jika Laragon menggunakan virtual host seperti http://vizzy-main.test/, pastikan
+  virtual host itu menunjuk ke folder projek baharu, atau gunakan URL localhost di atas.
+
+G. FUNGSI DALAM PAKEJ
+- 6 template dashboard.
+- Upload CSV dan Excel .xlsx melalui Use template.
+- Generate dashboard daripada rekod yang diimport, dengan KPI, carta dan preview data.
+- My Dashboards, favourites, Recycle Bin.
+- Profile: kemas kini nama/email, gambar profil dan kata laluan.
+- Import Google Sheets (public link); OAuth private memerlukan Google Cloud Client ID
+  dan Client Secret yang anda sendiri perlu tetapkan dalam google_config.php.
+
+STATUS UJIAN
+Semua fail PHP dalam pakej telah diperiksa dengan php -l. Integrasi runtime sebenar
+masih perlu diuji di komputer anda kerana konfigurasi MySQL, PHP extensions, Composer,
+dan Google OAuth adalah khusus kepada pemasangan Laragon anda.

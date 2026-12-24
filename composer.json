@@ -1,0 +1,9 @@
+{
+<<<<<<< HEAD
+=======
+  "require": {
+    "php": ">=8.1",
+    "phpoffice/phpspreadsheet": "^2.2 || ^3.0"
+  }
+>>>>>>> d2acb3a743f8a4932201f3a461b06d443769b6c5
+}
