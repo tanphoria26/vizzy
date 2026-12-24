@@ -4,17 +4,10 @@ $pageTitle = $pageTitle ?? APP_NAME;
 <!doctype html>
 <html lang="en">
 <head>
-<<<<<<< HEAD
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($pageTitle) ?> | VIZZY</title>
     <link rel="stylesheet" href="style.css">
-=======
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= e($pageTitle) ?> | VIZZY</title>
-<link rel="stylesheet" href="assets/style.css">
->>>>>>> d2acb3a743f8a4932201f3a461b06d443769b6c5
 </head>
 <body>
 <header class="topbar">

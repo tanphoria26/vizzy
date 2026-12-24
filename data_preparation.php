@@ -56,26 +56,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $fileSize = filesize($newFilePath);
 
                         $stmt = $pdo->prepare("
-                            INSERT INTO datasets (
-                                user_id, dataset_name, original_filename,
-                                stored_filename, file_path, file_type,
-                                file_size, row_count, column_count,
-                                parent_dataset_id
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       INSERT INTO datasets (
+                     user_id,
+                     file_name,
+                     dataset_name,
+                     original_filename,
+                     stored_filename,
+                     file_path,
+                     file_type,
+                     file_size,
+                     row_count,
+                     column_count,
+                     parent_dataset_id
+                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ");
 
-                        $stmt->execute([
-                            $user['id'],
-                            $copyName,
-                            $dataset['original_filename'],
-                            $newStoredFilename,
-                            'uploads/datasets/' . $newStoredFilename,
-                            'csv',
-                            $fileSize,
-                            $dataset['row_count'],
-                            $dataset['column_count'],
-                            $dataset['parent_dataset_id'] ?? $dataset['id']
-                        ]);
+                       $stmt->execute([
+    $user['id'],
+    $copyName,
+    $copyName,
+    $dataset['original_filename'],
+    $newStoredFilename,
+    'uploads/datasets/' . $newStoredFilename,
+    'csv',
+    $fileSize,
+    $dataset['row_count'],
+    $dataset['column_count'],
+    $dataset['parent_dataset_id'] ?? $dataset['id']
+]);
 
                         header('Location: data_preparation.php?copied=1');
                         exit;
@@ -356,7 +364,7 @@ $stmt = $pdo->prepare("
     SELECT *
     FROM datasets
     WHERE user_id = ?
-    ORDER BY uploaded_at DESC
+    ORDER BY created_at DESC
 ");
 
 $stmt->execute([$user['id']]);
@@ -693,8 +701,12 @@ require 'data_management_header.php';
                         <?php foreach ($datasets as $item): ?>
                             <tr>
                                 <td>
-                                    <strong><?= e($item['dataset_name']) ?></strong>
-                                    <br>
+<strong>
+    <?= e(
+        $item['dataset_name']
+        ?: pathinfo($item['file_name'] ?? 'Untitled Dataset', PATHINFO_FILENAME)
+    ) ?>
+</strong>                                    <br>
 
                                     <?php if (!empty($item['parent_dataset_id'])): ?>
                                         <small>Editable Copy</small>
@@ -704,11 +716,15 @@ require 'data_management_header.php';
                                 </td>
 
                                 <td>
-                                    <?= strtoupper(e($item['file_type'])) ?>
-                                </td>
+<?= strtoupper(
+    e(
+        $item['file_type']
+        ?: pathinfo($item['file_name'] ?? '', PATHINFO_EXTENSION)
+    )
+) ?>                                </td>
 
                                 <td>
-                                    <?= e($item['uploaded_at']) ?>
+                                    <?= e($item['created_at']) ?>
                                 </td>
 
                                 <td>
@@ -720,8 +736,12 @@ require 'data_management_header.php';
                                             View
                                         </a>
 
-                                        <?php if (strtolower($item['file_type']) === 'csv'): ?>
-                                            <form method="POST">
+<?php if (
+    strtolower(
+        $item['file_type']
+        ?: pathinfo($item['file_name'] ?? '', PATHINFO_EXTENSION)
+    ) === 'csv'
+): ?>                                            <form method="POST">
                                                 <input
                                                     type="hidden"
                                                     name="csrf_token"
