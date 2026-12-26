@@ -431,15 +431,89 @@ $currentUserInitial = strtoupper(substr($currentUserName, 0, 1));
                             <article class="preview-kpi" data-kpi="bestSelling"><span class="kpi-icon">★</span><small>Top Category</small><strong>—</strong><em>Most frequent value</em></article>
                             <article class="preview-kpi" data-kpi="profitLoss"><span class="kpi-icon">∅</span><small>Average Value</small><strong>—</strong><em>Numeric column average</em></article>
                         </div>
+                         <!-- DATASET PREVIEW TABLE -->
+<div class="dataset-preview-panel" style="margin:20px 0;padding:20px;background:#fff;border:1px solid #ead9e1;border-radius:14px;">
 
-                        <div class="chart-panel">
-                            <div class="chart-panel-heading">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px;">
+        <div>
+            <span class="chart-overline">DATA OVERVIEW</span>
+            <h4 style="margin:5px 0;color:#705565;">Dataset Preview</h4>
+        </div>
+
+        <span id="datasetPreviewCount" style="font-size:12px;color:#8a7881;">
+            0 rows
+        </span>
+    </div>
+
+    <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;text-align:left;">
+            <thead id="datasetPreviewHead"></thead>
+            <tbody id="datasetPreviewBody"></tbody>
+        </table>
+    </div>
+
+    <p id="datasetPreviewMessage" style="margin:12px 0 0;color:#8a7881;font-size:12px;">
+        Select a dataset to view its data.
+    </p>
+
+</div>
+                          <div class="chart-panel" id="mainChartPanel">                            <div class="chart-panel-heading">
                                 <div><span class="chart-overline">PERFORMANCE OVERVIEW</span><h4 id="selectedChartLabel">Monthly Sales Performance</h4></div>
                                 <span class="chart-period">Last 6 months⌄</span>
                             </div>
                             <div id="chartPreview"></div>
                         </div>
                     </div>
+
+                    <!-- DASHBOARD LAYOUT EDITOR -->
+                    <div class="layout-editor-panel" style="margin:18px 0;padding:20px;background:#fff;border:1px solid #ead9e1;border-radius:16px;">
+                        <div style="margin-bottom:16px;">
+                            <span class="step-label">STEP 06</span>
+                            <h3 style="margin:5px 0;color:#76183f;">Dashboard Layout Editor</h3>
+                            <p style="margin:0;color:#8a7881;font-size:13px;">
+                                Arrange and manage the components in your dashboard preview.
+                            </p>
+                        </div>
+
+                        <div id="layoutEditorList" style="display:grid;gap:12px;">
+
+                            <div class="layout-editor-item" data-layout-item="previewKpis"
+                                style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px;border:1px solid #ead9e1;border-radius:10px;">
+                                <div>
+                                    <strong style="color:#705565;">▦ KPI Cards</strong>
+                                    <small style="display:block;color:#8a7881;">Your business performance metrics</small>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:8px;">
+                                    <button type="button" data-layout-move="up" data-target="previewKpis">↑</button>
+                                    <button type="button" data-layout-move="down" data-target="previewKpis">↓</button>
+                                    <label style="font-size:12px;">
+                                        <input type="checkbox" data-layout-toggle="previewKpis" checked> Show
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="layout-editor-item" data-layout-item="mainChartPanel"
+                                style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px;border:1px solid #ead9e1;border-radius:10px;">
+                                <div>
+                                    <strong style="color:#705565;">▥ Main Chart</strong>
+                                    <small style="display:block;color:#8a7881;">Main dashboard visualisation</small>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:8px;">
+                                    <button type="button" data-layout-move="up" data-target="mainChartPanel">↑</button>
+                                    <button type="button" data-layout-move="down" data-target="mainChartPanel">↓</button>
+                                    <label style="font-size:12px;">
+                                        <input type="checkbox" data-layout-toggle="mainChartPanel" checked> Show
+                                    </label>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <p id="layoutEditorMessage" style="margin:12px 0 0;color:#8a7881;font-size:12px;">
+                            Use the arrows to change component order.
+                        </p>
+                    </div>
+                    <!-- END DASHBOARD LAYOUT EDITOR -->
 
                     <div class="customise-panel">
                         <div class="subsection-heading">
@@ -512,11 +586,125 @@ document.addEventListener('DOMContentLoaded', function () {
     const previewDescription = document.getElementById('previewDescription');
     const previewCategory = document.getElementById('previewCategory');
     const previewDataset = document.getElementById('previewDataset');
+    // DATASET PREVIEW TABLE ELEMENTS
+const datasetPreviewHead = document.getElementById('datasetPreviewHead');
+const datasetPreviewBody = document.getElementById('datasetPreviewBody');
+const datasetPreviewCount = document.getElementById('datasetPreviewCount');
+const datasetPreviewMessage = document.getElementById('datasetPreviewMessage');
     const chartTitleInput = document.getElementById('chartTitleInput');
     const chartColourInput = document.getElementById('chartColourInput');
     const colourHex = document.getElementById('colourHex');
     const chartLabel = document.getElementById('selectedChartLabel');
+    // ========================================
+    // DASHBOARD LAYOUT EDITOR
+    // ========================================
 
+    const layoutEditorList = document.getElementById('layoutEditorList');
+    const layoutEditorMessage = document.getElementById('layoutEditorMessage');
+
+    let layoutComponents = ['previewKpis', 'mainChartPanel'];
+
+    function updateLayoutEditor() {
+        if (!layoutEditorList) return;
+
+        layoutComponents.forEach(id => {
+            const component = document.getElementById(id);
+
+            const editorItem = layoutEditorList.querySelector(
+                '[data-layout-item="' + id + '"]'
+            );
+
+            const toggle = layoutEditorList.querySelector(
+                '[data-layout-toggle="' + id + '"]'
+            );
+
+            if (component && editorItem && toggle) {
+                component.hidden = !toggle.checked;
+                editorItem.style.opacity = toggle.checked ? '1' : '0.55';
+            }
+        });
+
+        const visibleItems = layoutComponents.filter(id => {
+            const toggle = layoutEditorList.querySelector(
+                '[data-layout-toggle="' + id + '"]'
+            );
+
+            return toggle && toggle.checked;
+        });
+
+        if (layoutEditorMessage) {
+            layoutEditorMessage.textContent =
+                visibleItems.length + ' of ' +
+                layoutComponents.length +
+                ' dashboard components visible.';
+        }
+    }
+
+    // MOVE COMPONENTS
+    layoutEditorList.addEventListener('click', function(event) {
+        const button = event.target.closest('[data-layout-move]');
+
+        if (!button) return;
+
+        const targetId = button.dataset.target;
+        const direction = button.dataset.layoutMove;
+
+        const currentIndex = layoutComponents.indexOf(targetId);
+
+        if (currentIndex === -1) return;
+
+        const newIndex = direction === 'up'
+            ? currentIndex - 1
+            : currentIndex + 1;
+
+        if (newIndex < 0 || newIndex >= layoutComponents.length) {
+            return;
+        }
+
+        const preview = document.querySelector('.preview-dashboard');
+        const currentComponent = document.getElementById(targetId);
+
+        const otherId = layoutComponents[newIndex];
+        const otherComponent = document.getElementById(otherId);
+
+        if (!preview || !currentComponent || !otherComponent) return;
+
+        if (direction === 'up') {
+            preview.insertBefore(currentComponent, otherComponent);
+        } else {
+            preview.insertBefore(otherComponent, currentComponent);
+        }
+
+        layoutComponents.splice(currentIndex, 1);
+        layoutComponents.splice(newIndex, 0, targetId);
+
+        layoutComponents.forEach(id => {
+            const item = layoutEditorList.querySelector(
+                '[data-layout-item="' + id + '"]'
+            );
+
+            if (item) {
+                layoutEditorList.appendChild(item);
+            }
+        });
+
+        layoutEditorMessage.textContent =
+            'Dashboard layout updated successfully!';
+    });
+
+    // SHOW / HIDE COMPONENTS
+    layoutEditorList.addEventListener('change', function(event) {
+        if (event.target.matches('[data-layout-toggle]')) {
+            updateLayoutEditor();
+        }
+    });
+
+    // INITIALISE LAYOUT
+    updateLayoutEditor();
+
+    // ========================================
+    // END DASHBOARD LAYOUT EDITOR
+    // ========================================
     const datasets = <?= json_encode($datasetPreviewData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
     let chart = null;
     let currentChartType = 'bar';
@@ -762,12 +950,84 @@ document.addEventListener('DOMContentLoaded', function () {
         if (excelNotice) excelNotice.hidden = selectedFormat !== 'excel';
 
         prepareDatasetData();
+        renderDatasetTable();
         refreshCustomKpiColumns();
         renderCustomKpis();
         renderChart(currentChartType);
         additionalChartsContainer.querySelectorAll('.additional-chart-card').forEach(renderAdditionalChart);
     }
+// RENDER SELECTED DATASET AS A PREVIEW TABLE
+function renderDatasetTable() {
+    const dataset = getSelectedDataset();
 
+    datasetPreviewHead.innerHTML = '';
+    datasetPreviewBody.innerHTML = '';
+
+    if (!dataset) {
+        datasetPreviewCount.textContent = '0 rows';
+        datasetPreviewMessage.textContent = 'Please select a dataset first.';
+        return;
+    }
+
+    if (!dataset.fileAvailable || !dataset.headers || !dataset.rows) {
+        datasetPreviewCount.textContent = '0 rows';
+        datasetPreviewMessage.textContent =
+            'Preview is unavailable for this file. Please select a readable CSV dataset.';
+        return;
+    }
+
+    if (dataset.rows.length === 0) {
+        datasetPreviewCount.textContent = '0 rows';
+        datasetPreviewMessage.textContent = 'This dataset contains no records.';
+        return;
+    }
+
+    // CREATE TABLE HEADER
+    const headerRow = document.createElement('tr');
+
+    dataset.headers.forEach(header => {
+        const th = document.createElement('th');
+        th.textContent = header;
+        th.style.padding = '12px';
+        th.style.background = '#f8edf2';
+        th.style.color = '#705565';
+        th.style.borderBottom = '1px solid #ead9e1';
+        headerRow.appendChild(th);
+    });
+
+    datasetPreviewHead.appendChild(headerRow);
+
+    // DISPLAY FIRST 10 ROWS
+    const previewRows = dataset.rows.slice(0, 10);
+
+    previewRows.forEach(row => {
+        const tr = document.createElement('tr');
+
+        dataset.headers.forEach((header, index) => {
+            const td = document.createElement('td');
+            const value = row[index];
+
+            td.textContent =
+                value === null || value === undefined || value === ''
+                    ? '—'
+                    : value;
+
+            td.style.padding = '11px 12px';
+            td.style.borderBottom = '1px solid #f0e5ea';
+            td.style.color = '#705565';
+
+            tr.appendChild(td);
+        });
+
+        datasetPreviewBody.appendChild(tr);
+    });
+
+    datasetPreviewCount.textContent = dataset.rows.length + ' rows';
+
+    datasetPreviewMessage.textContent =
+        'Showing ' + previewRows.length + ' of ' +
+        dataset.rows.length + ' records.';
+}
     const datasetFormatFilter = document.getElementById('datasetFormatFilter');
     if (datasetFormatFilter) {
         datasetFormatFilter.addEventListener('change', function () {
@@ -942,42 +1202,89 @@ document.addEventListener('DOMContentLoaded', function () {
     chartColourInput.addEventListener('input', updateMainChartColour);
     chartColourInput.addEventListener('change', updateMainChartColour);
 
-    document.getElementById('continueBuilder').addEventListener('click', function () {
-        const title = titleInput.value.trim();
-        const dataset = selectedDatasetId();
-        const kpis = Array.from(document.querySelectorAll('input[name="selectedKpis"]:checked'))
-            .map(input => input.parentElement.querySelector('strong').textContent)
-            .concat(customKpis.map(kpi => kpi.name));
+    
+document.getElementById('continueBuilder').addEventListener('click', async function () {
+    const button = this;
+    const title = titleInput.value.trim();
+    const description = descriptionInput.value.trim();
+    const dataset = selectedDatasetId();
 
-        if (!title) {
-            alert('Please enter a dashboard name.');
-            titleInput.focus();
-            return;
+    const selectedKpis = Array.from(
+        document.querySelectorAll('input[name="selectedKpis"]:checked')
+    ).map(input => ({
+        name: input.parentElement.querySelector('strong').textContent,
+        value: input.value
+    }));
+
+    if (!title) {
+        alert('Please enter a dashboard name.');
+        titleInput.focus();
+        return;
+    }
+
+    if (!dataset) {
+        alert('Please upload and select a dataset first.');
+        return;
+    }
+
+    const chosenOption = document.querySelector(
+        'input[name="selectedDataset"]:checked'
+    )?.closest('.dataset-option');
+
+    if (chosenOption && chosenOption.dataset.format === 'excel') {
+        alert('Please select a CSV dataset for now.');
+        return;
+    }
+
+    if (selectedKpis.length === 0 && customKpis.length === 0) {
+        alert('Please select at least one KPI card.');
+        return;
+    }
+
+    const dashboardData = {
+        title: title,
+        description: description,
+        dataset_id: dataset,
+        category: categoryInput.value,
+
+        config: {
+            selected_kpis: selectedKpis,
+            custom_kpis: customKpis,
+            main_chart: {
+                type: currentChartType
+            }
         }
-        if (!dataset) {
-            alert('Please upload and select a dataset first.');
-            return;
-        }
-        const chosenOption = document.querySelector('input[name="selectedDataset"]:checked')?.closest('.dataset-option');
-        if (chosenOption && chosenOption.dataset.format === 'excel') {
-            alert('Excel file selected. Excel data preview is not connected yet. Please select a CSV file for now.');
-            return;
-        }
-        if (kpis.length === 0) {
-            alert('Please select at least one KPI card.');
-            return;
+    };
+
+    button.disabled = true;
+    button.textContent = 'Saving Dashboard...';
+
+    try {
+        const response = await fetch('save_dashboard.php', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(dashboardData)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || 'Unable to save dashboard.');
         }
 
-        alert(
-            'Your dashboard configuration is ready!\\n\\n' +
-            'Dashboard: ' + title + '\\n' +
-            'Category: ' + categoryInput.value + '\\n' +
-            'Dataset ID: ' + dataset + '\\n' +
-            'KPI Cards: ' + kpis.join(', ') + '\\n' +
-            'Chart: ' + currentChartType.toUpperCase() +
-            '\\n\\nLive preview is using the selected uploaded CSV. Saving will be connected next.'
-        );
-    });
+        alert('Dashboard saved successfully!');
+
+        window.location.href = 'my_dashboards.php';
+
+    } catch (error) {
+        alert('Error: ' + error.message);
+        button.disabled = false;
+        button.innerHTML = 'Continue Building <span>→</span>';
+    }
+});
+
 
     // ADVANCED MULTI-CHART BUILDER
     let additionalChartCounter = 0;
