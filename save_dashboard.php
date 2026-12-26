@@ -46,10 +46,15 @@ try {
     }
 
     // Store all dashboard settings as JSON.
-    $config = json_encode(
-        $input['config'] ?? [],
-        JSON_UNESCAPED_UNICODE
-    );
+  $configData = $input['config'] ?? [];
+
+// Save the selected dataset ID together with dashboard settings.
+$configData['dataset_id'] = $datasetId;
+
+$config = json_encode(
+    $configData,
+    JSON_UNESCAPED_UNICODE
+);
 
     if ($config === false) {
         throw new Exception('Unable to encode dashboard settings.');

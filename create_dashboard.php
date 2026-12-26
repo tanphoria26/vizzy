@@ -145,6 +145,7 @@ $currentUserInitial = strtoupper(substr($currentUserName, 0, 1));
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="create.css">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    
     <style>
         .empty-dataset-message {
             display: flex;
@@ -360,11 +361,11 @@ $currentUserInitial = strtoupper(substr($currentUserName, 0, 1));
 
                     <div class="section-divider"></div>
 
-                    <div class="subsection-heading">
-                        <span class="step-label">STEP 03</span>
-                        <h3>Choose KPI Cards</h3>
-                        <p>Select the key business metrics to display.</p>
-                    </div>
+                   <div class="subsection-heading" id="manualKpiHeading" style="display:none;">
+    <span class="step-label">STEP 03</span>
+    <h3>Automatic KPI Generation</h3>
+    <p>VIZZY automatically identifies important business metrics.</p>
+</div>
 
                     <div class="kpi-choice-grid">
                         <label class="kpi-choice"><input type="checkbox" name="selectedKpis" value="totalSales" checked><span class="fake-check">✓</span><span><strong>Total Records</strong><small>Number of rows</small></span></label>
@@ -1005,7 +1006,7 @@ function renderDatasetTable() {
 
         dataset.headers.forEach((header, index) => {
             const td = document.createElement('td');
-            const value = row[index];
+            const value = row[header];
 
             td.textContent =
                 value === null || value === undefined || value === ''
