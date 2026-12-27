@@ -564,6 +564,52 @@ require 'partials_header.php';
         break-inside: avoid;
     }
 }
+/* DASHBOARD CUSTOMIZATION PANEL */
+
+.customize-panel {
+    background: #fff;
+    border: 1px solid #f0dce7;
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 12px rgba(159,36,87,.06);
+}
+
+.customize-panel h3 {
+    color: #9f2457;
+    margin-bottom: 20px;
+}
+
+.customize-panel label {
+    display: block;
+    font-weight: 600;
+    color: #514957;
+    margin: 14px 0 7px;
+}
+
+.customize-panel input,
+.customize-panel select {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #e8dce4;
+    border-radius: 8px;
+    background: #fffafd;
+}
+
+.customize-panel input[type="color"] {
+    height: 45px;
+    cursor: pointer;
+}
+
+.customize-panel button {
+    margin-top: 18px;
+    padding: 11px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #9f2457;
+    color: white;
+    cursor: pointer;
+}
 </style>
 
 <div class="vizzy-shell">
@@ -592,9 +638,27 @@ require 'partials_header.php';
                 </p>
             </div>
 
-            <a href="my_dashboards.php" class="btn-outline">
-                ← Back to dashboards
-            </a>
+           <div class="dashboard-toolbar">
+    <button type="button" class="btn-outline" id="customizeBtn">
+        ⚙ Customize
+    </button>
+
+    <button type="button" class="btn-outline" id="addChartBtn">
+        + Add Chart
+    </button>
+
+    <button type="button" class="btn-outline" id="addKpiBtn">
+        + Add KPI
+    </button>
+
+    <button type="button" class="btn-outline" id="saveChangesBtn">
+        Save Changes
+    </button>
+
+    <a href="my_dashboards.php" class="btn-outline">
+        ← Back
+    </a>
+</div>
         </div>
 
         <?php if (!$dataset): ?>
@@ -615,9 +679,36 @@ require 'partials_header.php';
             </div>
 
         <?php else: ?>
+<div class="customize-panel" id="customizePanel" style="display:none;">
 
+    <h3>Dashboard Customization</h3>
+
+    <label>Dashboard Title</label>
+    <input type="text"
+           id="editDashboardTitle"
+           value="<?= e($dashboard['title']) ?>">
+
+    <label>Chart Type</label>
+    <select id="editChartType">
+        <option value="bar">Bar Chart</option>
+        <option value="line">Line Chart</option>
+        <option value="pie">Pie Chart</option>
+        <option value="area">Area Chart</option>
+        <option value="donut">Donut Chart</option>
+    </select>
+
+    <label>Chart Color</label>
+    <input type="color"
+           id="editChartColor"
+           value="<?= e($chartConfig['color'] ?? '#9f2457') ?>">
+
+    <button type="button" id="applyCustomizationBtn">
+        Apply Changes
+    </button>
+
+</div>
             <div class="analytics-dashboard">
-
+            
                 <div class="analytics-header">
                     <h2><?= e($dashboard['title']) ?></h2>
                     <p><?= count($rows) ?> records analysed automatically</p>
@@ -722,21 +813,61 @@ require 'partials_header.php';
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+// OPEN AND CLOSE CUSTOMIZATION PANEL
+let mainChartInstance = null;
+const customizeBtn = document.getElementById('customizeBtn');
+const customizePanel = document.getElementById('customizePanel');
 
+if (customizeBtn && customizePanel) {
+
+    customizeBtn.addEventListener('click', function () {
+
+        if (customizePanel.style.display === 'none') {
+            customizePanel.style.display = 'block';
+            customizeBtn.textContent = '✕ Close Customize';
+        } else {
+            customizePanel.style.display = 'none';
+            customizeBtn.textContent = '⚙ Customize';
+        }
+
+    });
+
+}
+const savedChartOrder = <?= json_encode(
+    $config['chart_order'] ?? []
+) ?>;
+
+const chartGrid = document.querySelector('.analytics-grid');
+
+savedChartOrder.forEach(chartId => {
+    const canvas = document.getElementById(chartId);
+
+    if (canvas && chartGrid) {
+        const section = canvas.closest('.analytics-chart');
+
+        if (section) {
+            chartGrid.appendChild(section);
+        }
+    }
+});
     // =====================================
     // VIZZY CHART COLOURS
     // =====================================
 
-    const palette = [
-        '#9f2457',
-        '#ed86b0',
-        '#d9a6d5',
-        '#f0c28d',
-        '#8ecdc9',
-        '#d88da9',
-        '#b5a4e8',
-        '#a3c8dc'
-    ];
+   const customChartColor = <?= json_encode(
+    $chartConfig['color'] ?? '#9f2457'
+) ?>;
+
+const palette = [
+    customChartColor,
+    '#ed86b0',
+    '#d9a6d5',
+    '#f0c28d',
+    '#8ecdc9',
+    '#d88da9',
+    '#b5a4e8',
+    '#a3c8dc'
+];
 
     // =====================================
     // COMMON CHART OPTIONS
@@ -797,7 +928,7 @@ document.addEventListener('DOMContentLoaded', function () {
         mainValues.length > 0
     ) {
 
-        new Chart(mainChartCanvas, {
+        mainChartInstance = new Chart(mainChartCanvas, {
             type: chartType,
 
             data: {
@@ -812,7 +943,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             ? palette
                             : 'rgba(159,36,87,0.25)',
 
-                    borderColor: '#9f2457',
+                    borderColor: customChartColor,
                     borderWidth: 2,
 
                     borderRadius:
@@ -881,8 +1012,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
                     data: <?= json_encode($productQuantityValues) ?>,
 
-                    backgroundColor: '#ed86b0',
-                    borderRadius: 5
+                    backgroundColor: customChartColor,
+                    borderRadius: 5,
                 }]
             },
 
@@ -953,7 +1084,7 @@ if (productCanvas) {
                 data: <?= json_encode($productSalesValues) ?>,
 
                 backgroundColor: '#ed86b0',
-                borderColor: '#ed86b0',
+                borderColor: customChartColor,
                 borderWidth: 1,
                 borderRadius: 5,
                 barThickness: 45
@@ -1048,7 +1179,55 @@ if (productCanvas) {
     // =====================================
     // INITIALIZATION COMPLETE
     // =====================================
+    // APPLY DASHBOARD CUSTOMIZATION
 
+const applyBtn = document.getElementById('applyCustomizationBtn');
+
+if (applyBtn) {
+    applyBtn.addEventListener('click', function () {
+
+        const newTitle = document.getElementById('editDashboardTitle').value;
+        const newType = document.getElementById('editChartType').value;
+        const newColor = document.getElementById('editChartColor').value;
+
+        // Update dashboard title
+        document.querySelectorAll('.dash-topline h1, .analytics-header h2')
+            .forEach(element => {
+                element.textContent = newTitle;
+            });
+
+        // Update chart title
+        const chartHeading = document.querySelector('#mainChart')
+            .closest('.analytics-chart')
+            .querySelector('h3');
+
+        chartHeading.textContent = newTitle + ' - Sales Chart';
+
+        // Update chart type and colour
+        if (mainChartInstance) {
+
+            const chartType =
+                newType === 'area' ? 'line' :
+                newType === 'donut' ? 'doughnut' :
+                newType;
+
+            mainChartInstance.config.type = chartType;
+
+            mainChartInstance.data.datasets[0].backgroundColor =
+                (chartType === 'pie' || chartType === 'doughnut')
+                    ? [newColor, '#ed86b0', '#d9a6d5', '#f0c28d']
+                    : newColor;
+
+            mainChartInstance.data.datasets[0].borderColor = newColor;
+
+            mainChartInstance.data.datasets[0].fill = newType === 'area';
+
+            mainChartInstance.update();
+        }
+
+        alert('Dashboard customization applied!');
+    });
+}
     console.log('VIZZY chart initialization completed.');
 
 });

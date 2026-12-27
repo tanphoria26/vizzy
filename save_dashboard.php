@@ -19,8 +19,8 @@ try {
 
     $title = trim($input['title'] ?? '');
     $description = trim($input['description'] ?? '');
-    $datasetId = filter_var(
-        $input['dataset_id'] ?? null,
+    $dashboardId = filter_var(
+        $input['dashboard_id'] ?? null,
         FILTER_VALIDATE_INT
     );
 
@@ -28,11 +28,65 @@ try {
         throw new Exception('Please enter a dashboard name.');
     }
 
+    // Get existing dashboard configuration when updating.
+    if ($dashboardId) {
+        $stmt = $pdo->prepare("
+            SELECT *
+            FROM dashboards
+            WHERE id = ?
+              AND user_id = ?
+              AND deleted_at IS NULL
+            LIMIT 1
+        ");
+        $stmt->execute([$dashboardId, $user['id']]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$existing) {
+            throw new Exception('Dashboard not found.');
+        }
+
+        $oldConfig = json_decode(
+            $existing['dashboard_config'] ?? '{}',
+            true
+        );
+
+        if (!is_array($oldConfig)) {
+            $oldConfig = [];
+        }
+
+        $configData = $input['config'] ?? $oldConfig;
+
+        if (!is_array($configData)) {
+            throw new Exception('Invalid dashboard settings.');
+        }
+
+        $datasetId = filter_var(
+            $configData['dataset_id'] ?? $oldConfig['dataset_id'] ?? null,
+            FILTER_VALIDATE_INT
+        );
+
+        $category = $input['category'] ?? $existing['template_key'];
+
+    } else {
+        $configData = $input['config'] ?? [];
+
+        if (!is_array($configData)) {
+            throw new Exception('Invalid dashboard settings.');
+        }
+
+        $datasetId = filter_var(
+            $input['dataset_id'] ?? null,
+            FILTER_VALIDATE_INT
+        );
+
+        $category = $input['category'] ?? 'sales';
+    }
+
     if (!$datasetId) {
         throw new Exception('Please select a valid dataset.');
     }
 
-    // Confirm that this dataset belongs to the logged-in user.
+    // Confirm dataset ownership.
     $check = $pdo->prepare("
         SELECT id
         FROM datasets
@@ -45,49 +99,78 @@ try {
         throw new Exception('Selected dataset was not found.');
     }
 
-    // Store all dashboard settings as JSON.
-  $configData = $input['config'] ?? [];
+    $configData['dataset_id'] = $datasetId;
 
-// Save the selected dataset ID together with dashboard settings.
-$configData['dataset_id'] = $datasetId;
-
-$config = json_encode(
-    $configData,
-    JSON_UNESCAPED_UNICODE
-);
+    $config = json_encode(
+        $configData,
+        JSON_UNESCAPED_UNICODE
+    );
 
     if ($config === false) {
         throw new Exception('Unable to encode dashboard settings.');
     }
 
-    $stmt = $pdo->prepare("
-        INSERT INTO dashboards
-        (
-            user_id,
-            title,
-            description,
-            template_key,
-            dashboard_config,
-            is_favorite,
-            created_at,
-            updated_at
-        )
-        VALUES (?, ?, ?, ?, ?, 0, NOW(), NOW())
-    ");
+    if ($dashboardId) {
 
-    $stmt->execute([
-        $user['id'],
-        $title,
-        $description,
-        $input['category'] ?? 'sales',
-        $config
-    ]);
+        // UPDATE EXISTING DASHBOARD
+        $stmt = $pdo->prepare("
+            UPDATE dashboards
+            SET title = ?,
+                description = ?,
+                template_key = ?,
+                dashboard_config = ?,
+                updated_at = NOW()
+            WHERE id = ?
+              AND user_id = ?
+        ");
 
-    echo json_encode([
-        'success' => true,
-        'message' => 'Dashboard saved successfully!',
-        'dashboard_id' => $pdo->lastInsertId()
-    ]);
+        $stmt->execute([
+            $title,
+            $description,
+            $category,
+            $config,
+            $dashboardId,
+            $user['id']
+        ]);
+
+        echo json_encode([
+            'success' => true,
+            'message' => 'Dashboard updated successfully!',
+            'dashboard_id' => $dashboardId
+        ]);
+
+    } else {
+
+        // CREATE NEW DASHBOARD
+        $stmt = $pdo->prepare("
+            INSERT INTO dashboards
+            (
+                user_id,
+                title,
+                description,
+                template_key,
+                dashboard_config,
+                is_favorite,
+                created_at,
+                updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, 0, NOW(), NOW())
+        ");
+
+        $stmt->execute([
+            $user['id'],
+            $title,
+            $description,
+            $category,
+            $config
+        ]);
+
+        echo json_encode([
+            'success' => true,
+            'message' => 'Dashboard saved successfully!',
+            'dashboard_id' => $pdo->lastInsertId()
+        ]);
+    }
 
 } catch (Exception $e) {
     http_response_code(400);

@@ -125,9 +125,14 @@ require 'partials_header.php';
                                 <div class="card-actions">
 
                                     <a
-                                        href="dashboard_view.php?id=<?= (int)$d['id'] ?>"
-                                        class="open-link"
-                                    >Open</a>
+    href="dashboard_view.php?id=<?= (int)$d['id'] ?>"
+    class="open-link"
+>Open</a>
+
+<a
+    href="dashboard_customize.php?id=<?= (int)$d['id'] ?>"
+    class="open-link"
+>Customize</a>
 
                                     <a
                                         href="download_dashboard.php?id=<?= (int)$d['id'] ?>&format=html"

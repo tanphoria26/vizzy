@@ -1,0 +1,11 @@
+/vendor/
+/uploads/
+*.log
+*.tmp
+.env
+.env.local
+*.sql
+*.sqlite
+*.db
+.DS_Store
+Thumbs.db
