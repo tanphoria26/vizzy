@@ -1,339 +1,87 @@
 
 <?php
-// ========================================
-// GET LOGGED-IN USER INFORMATION
-// ========================================
-
-$currentUserName = 'User';
-
-if (isset($_SESSION['user_id'])) {
-
-    $stmt = $pdo->prepare("
-        SELECT name
-        FROM users
-        WHERE id = ?
-        LIMIT 1
-    ");
-
-    $stmt->execute([$_SESSION['user_id']]);
-
-    $currentUser = $stmt->fetch();
-
-    if ($currentUser && !empty($currentUser['name'])) {
-        $currentUserName = $currentUser['name'];
-    }
-}
-
-$currentUserInitial = strtoupper(substr($currentUserName, 0, 1));
-
-
-// ========================================
-// PAGE INFORMATION
-// ========================================
-
-$pageTitle = $pageTitle ?? 'Data Management';
+$pageTitle = $pageTitle ?? 'Data Preparation';
 $currentPage = basename($_SERVER['PHP_SELF']);
 
+$user = $user ?? require_login($pdo);
+
+
 $navItems = [
-    [
-        'label' => 'Overview',
-        'icon' => '⌂',
-        'url' => 'dashboard.php',
-        'pages' => ['dashboard.php']
-    ],
-    [
-        'label' => 'Upload Dataset',
-        'icon' => '⇧',
-        'url' => 'data_upload.php',
-        'pages' => ['data_upload.php']
-    ],
-    [
-        'label' => 'Data Preparation',
-        'icon' => '⚙',
-        'url' => 'data_preparation.php',
-        'pages' => ['data_preparation.php']
-    ],
+    ['file' => 'dashboard.php', 'icon' => '⌂', 'label' => 'Home'],
+    ['file' => 'my_dashboards.php', 'icon' => '▦', 'label' => 'My Dashboards'],
+    ['file' => 'create_dashboard.php', 'icon' => '✎', 'label' => 'Dashboard Builder'],
+    ['file' => 'analytics.php', 'icon' => '▥', 'label' => 'Analytics'],
+    ['file' => 'templates.php', 'icon' => '▧', 'label' => 'Templates'],
+    ['file' => 'data_upload.php', 'icon' => '⇧', 'label' => 'Upload Dataset'],
+    ['file' => 'data_preparation.php', 'icon' => '⚙', 'label' => 'Data Preparation'],
 ];
 
-$isDataSection = in_array($currentPage, [
-    'data_upload.php',
-    'data_preparation.php',
-    'dataset_preview.php',
-    'export_dataset.php'
-], true);
 ?>
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-
-    <meta charset="UTF-8">
-
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($pageTitle) ?> | VIZZY</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="data_management.css">
-
-    <script src="data_management.js" defer></script>
-
+    <!-- Sama seperti susunan CSS dashboard.php -->
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="assets/dashboard.css">
 </head>
+<body>
 
-<body class="vizzy-app">
+<div class="vizzy-shell">
+    <aside class="side-nav">
 
-<div class="vizzy-layout">
+        <a class="side-brand" href="dashboard.php">
+            VIZZY<span>.</span>
+        </a>
 
-    <!-- SIDEBAR -->
+        <div class="side-label">WORKSPACE</div>
 
-    <aside class="vizzy-sidebar" id="vizzySidebar">
-
-        <div class="sidebar-brand">
-
-            <a href="dashboard.php" class="vizzy-logo">
-                VIZZY<span>.</span>
+        <?php foreach ($navItems as $item): ?>
+            <a class="side-link <?= $currentPage === $item['file'] ? 'active' : '' ?>"
+               href="<?= e($item['file']) ?>">
+                <span><?= e($item['icon']) ?></span>
+                <?= e($item['label']) ?>
             </a>
-
-            <div class="brand-caption">
-                BUSINESS ANALYTICS
-            </div>
-
-            <button
-                type="button"
-                class="sidebar-close"
-                id="sidebarClose"
-                aria-label="Close navigation"
-            >
-                ×
-            </button>
-
-        </div>
-
-
-        <!-- WORKSPACE -->
-
-        <div class="sidebar-workspace">
-
-            <div class="workspace-avatar">V</div>
-
-            <div class="workspace-info">
-                <strong>My Workspace</strong>
-                <small>Personal workspace</small>
-            </div>
-
-            <span class="workspace-dots">•••</span>
-
-        </div>
-
-
-        <div class="sidebar-section-label">
-            WORKSPACE
-        </div>
-
-
-        <!-- NAVIGATION -->
-
-        <nav class="sidebar-nav">
-
-            <?php foreach ($navItems as $item): ?>
-
-                <?php
-                $active = in_array(
-                    $currentPage,
-                    $item['pages'],
-                    true
-                );
-                ?>
-
-                <a
-                    href="<?= e($item['url']) ?>"
-                    class="sidebar-link <?= $active ? 'active' : '' ?>"
-                >
-
-                    <span class="sidebar-icon">
-                        <?= e($item['icon']) ?>
-                    </span>
-
-                    <span>
-                        <?= e($item['label']) ?>
-                    </span>
-
-                    <?php if ($active): ?>
-
-                        <span class="active-indicator"></span>
-
-                    <?php endif; ?>
-
-                </a>
-
-            <?php endforeach; ?>
-
-
-            <div class="sidebar-divider"></div>
-
-
-            <div class="sidebar-section-label">
-                DATA TOOLS
-            </div>
-
-
-            <a
-                href="data_upload.php"
-                class="sidebar-link <?= $currentPage === 'data_upload.php' ? 'active' : '' ?>"
-            >
-
-                <span class="sidebar-icon">▤</span>
-
-                <span>My Datasets</span>
-
-            </a>
-
-
-            <a
-                href="data_preparation.php"
-                class="sidebar-link <?= $currentPage === 'data_preparation.php' ? 'active' : '' ?>"
-            >
-
-                <span class="sidebar-icon">✣</span>
-
-                <span>Clean & Prepare</span>
-
-            </a>
-
-
-            <a href="dashboard.php" class="sidebar-link">
-
-                <span class="sidebar-icon">▥</span>
-
-                <span>Dashboard Builder</span>
-
-                <span class="coming-soon">↗</span>
-
-            </a>
-
-        </nav>
-
-
-        <!-- SIDEBAR BOTTOM -->
-
-        <div class="sidebar-bottom">
-
-            <div class="sidebar-help">
-
-                <div class="help-icon">✦</div>
-
-                <strong>Need some help?</strong>
-
-                <p>
-                    Manage your data with confidence.
-                </p>
-
-            </div>
-
-
-            <!-- USER PROFILE -->
-
-            <a href="profile.php" class="sidebar-profile">
-
-                <div class="profile-avatar">
-                    <?= e($currentUserInitial) ?>
-                </div>
-
-                <div class="profile-info">
-
-                    <strong>
-                        <?= e($currentUserName) ?>
-                    </strong>
-
-                    <small>Account settings</small>
-
-                </div>
-
-                <span class="profile-arrow">›</span>
-
-            </a>
-
+        <?php endforeach; ?>
+
+        <div class="side-label">ACCOUNT</div>
+
+        <a class="side-link <?= $currentPage === 'profile.php' ? 'active' : '' ?>"
+           href="profile.php">
+            <span>◎</span> My Profile
+        </a>
+
+        <a class="side-link <?= $currentPage === 'notifications.php' ? 'active' : '' ?>"
+           href="notifications.php">
+            <span>♧</span> Notifications
+        </a>
+
+        <a class="side-link" href="logout.php">
+            <span>↗</span> Logout
+        </a>
+
+        <div class="side-help">
+            <strong>Need a hand?</strong>
+            <p>Build clear insights from your business data.</p>
+            <a href="templates.php">Explore templates →</a>
         </div>
 
     </aside>
 
+    <main class="dash-main">
 
-    <div class="sidebar-overlay" id="sidebarOverlay"></div>
-
-
-    <!-- MAIN CONTENT -->
-
-    <div class="vizzy-main">
-
-
-        <!-- TOP NAVBAR -->
-
-        <header class="vizzy-topbar">
-
-            <div class="topbar-left">
-
-                <button
-                    type="button"
-                    class="menu-toggle"
-                    id="menuToggle"
-                    aria-label="Open navigation"
-                >
-                    ☰
-                </button>
-
-                <div>
-
-                    <div class="topbar-breadcrumb">
-                        VIZZY <span>/</span> DATA MANAGEMENT
-                    </div>
-
-                    <h1 class="topbar-title">
-                        <?= e($pageTitle) ?>
-                    </h1>
-
-                </div>
-
+        <div class="dash-topline">
+            <div>
+                <span class="crumb">
+    WORKSPACE / <?= strtoupper(e($pageTitle)) ?>
+</span>
+                <h1><?= e($pageTitle) ?></h1>
+                <p class="subheading">
+                    Clean, organize and prepare your datasets for better insights.
+                </p>
             </div>
-
-
-            <div class="topbar-right">
-
-                <a
-                    href="notifications.php"
-                    class="topbar-icon"
-                    title="Notifications"
-                >
-                    ♡
-                </a>
-
-
-                <!-- USER ACCOUNT -->
-
-                <a href="profile.php" class="topbar-user">
-
-                    <div class="topbar-avatar">
-                        <?= e($currentUserInitial) ?>
-                    </div>
-
-                    <span>
-                        <?= e($currentUserName) ?>
-                    </span>
-
-                    <span class="user-chevron">⌄</span>
-
-                </a>
-
-            </div>
-
-        </header>
-
-
-        <!-- PAGE CONTENT -->
-
-        <main class="vizzy-content">
+        </div>

@@ -1,3 +1,4 @@
+
 <?php
 require_once __DIR__ . '/config.php';
 
@@ -11,120 +12,13 @@ $previewData = null;
 
 $allowedExtensions = ['csv', 'xlsx', 'xls'];
 $maxFileSize = 10 * 1024 * 1024;
+
 /*
 |--------------------------------------------------------------------------
-| HANDLE DATASET DELETE
+| CSV READER
 |--------------------------------------------------------------------------
 */
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_dataset_id'])) {
-    try {
-        verify_csrf();
-
-        $deleteId = filter_input(
-            INPUT_POST,
-            'delete_dataset_id',
-            FILTER_VALIDATE_INT
-        );
-
-        if (!$deleteId) {
-            throw new RuntimeException('Invalid dataset selected.');
-        }
-
-        // Find dataset owned by the logged-in user.
-        $stmt = $pdo->prepare("
-            SELECT *
-            FROM datasets
-            WHERE id = ? AND user_id = ?
-            LIMIT 1
-        ");
-        $stmt->execute([$deleteId, $user['id']]);
-        $datasetToDelete = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$datasetToDelete) {
-            throw new RuntimeException('Dataset not found or access denied.');
-        }
-
-        // Check whether this dataset is still linked to a dashboard.
-        $stmt = $pdo->prepare("
-            SELECT dashboard_config
-            FROM dashboards
-            WHERE user_id = ?
-              AND deleted_at IS NULL
-        ");
-        $stmt->execute([$user['id']]);
-
-        $usedByDashboard = false;
-
-        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $configJson) {
-            $config = json_decode($configJson ?? '', true);
-
-            if (
-                is_array($config) &&
-                isset($config['dataset_id']) &&
-                (int) $config['dataset_id'] === $deleteId
-            ) {
-                $usedByDashboard = true;
-                break;
-            }
-        }
-        // Check whether this dataset is directly linked to a dashboard.
-if (!empty($datasetToDelete['dashboard_id'])) {
-    $usedByDashboard = true;
-}
-
-// Check whether other datasets depend on this dataset.
-$stmt = $pdo->prepare("
-    SELECT COUNT(*)
-    FROM datasets
-    WHERE parent_dataset_id = ?
-");
-$stmt->execute([$deleteId]);
-
-$hasChildDatasets = (int) $stmt->fetchColumn() > 0;
-
-if ($hasChildDatasets) {
-    throw new RuntimeException(
-        'This dataset is linked to other datasets and cannot be deleted yet.'
-    );
-}
-        if ($usedByDashboard) {
-            throw new RuntimeException(
-                'This dataset is still used by a dashboard. Please remove or update that dashboard first.'
-            );
-        }
-
-        // Delete database record first.
-        $stmt = $pdo->prepare("
-            DELETE FROM datasets
-            WHERE id = ? AND user_id = ?
-        ");
-        $stmt->execute([$deleteId, $user['id']]);
-
-        // Delete the physical file only if it is inside the dataset upload folder.
-        $uploadDirectory = realpath(__DIR__ . '/uploads/datasets');
-
-        if ($uploadDirectory && !empty($datasetToDelete['file_path'])) {
-            $filePath = realpath(__DIR__ . '/' . $datasetToDelete['file_path']);
-
-            if (
-                $filePath &&
-                is_file($filePath) &&
-                strpos($filePath, $uploadDirectory . DIRECTORY_SEPARATOR) === 0
-            ) {
-                unlink($filePath);
-            }
-        }
-
-        $success = 'Dataset deleted successfully!';
-
-    } catch (Throwable $e) {
-        $error = $e->getMessage();
-    }
-}
-/**
- * Read a CSV file and return all rows plus the first five rows for preview.
- */
 function readCsvDataset($filePath)
 {
     if (!is_file($filePath) || !is_readable($filePath)) {
@@ -145,7 +39,11 @@ function readCsvDataset($filePath)
     }
 
     if (isset($headers[0])) {
-        $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $headers[0]);
+        $headers[0] = preg_replace(
+            '/^\xEF\xBB\xBF/',
+            '',
+            (string) $headers[0]
+        );
     }
 
     $headers = array_map(
@@ -157,7 +55,6 @@ function readCsvDataset($filePath)
     $previewRows = [];
 
     while (($row = fgetcsv($handle)) !== false) {
-        // Ignore completely empty rows.
         if (count(array_filter(
             $row,
             static fn($value) => trim((string) $value) !== ''
@@ -165,7 +62,6 @@ function readCsvDataset($filePath)
             continue;
         }
 
-        // Keep every row aligned with the header count.
         $row = array_slice(
             array_pad($row, count($headers), ''),
             0,
@@ -190,9 +86,12 @@ function readCsvDataset($filePath)
     ];
 }
 
-/**
- * Validate the uploaded file MIME type where PHP fileinfo is available.
- */
+/*
+|--------------------------------------------------------------------------
+| FILE MIME VALIDATION
+|--------------------------------------------------------------------------
+*/
+
 function isAllowedDatasetMime($temporaryPath, $extension)
 {
     if (!class_exists('finfo')) {
@@ -221,99 +120,283 @@ function isAllowedDatasetMime($temporaryPath, $extension)
         ]
     ];
 
-    return in_array($mimeType, $allowedMimeTypes[$extension] ?? [], true);
+    return in_array(
+        $mimeType,
+        $allowedMimeTypes[$extension] ?? [],
+        true
+    );
 }
 
 /*
 |--------------------------------------------------------------------------
-| HANDLE UPLOAD
+| HANDLE DATASET DELETE
 |--------------------------------------------------------------------------
 */
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['dataset_file'])) {
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    isset($_POST['delete_dataset_id'])
+) {
+    try {
+        verify_csrf();
+
+        $deleteId = filter_input(
+            INPUT_POST,
+            'delete_dataset_id',
+            FILTER_VALIDATE_INT
+        );
+
+        if (!$deleteId) {
+            throw new RuntimeException('Invalid dataset selected.');
+        }
+
+        // Confirm that the dataset belongs to the logged-in user.
+        $stmt = $pdo->prepare("
+            SELECT *
+            FROM datasets
+            WHERE id = ? AND user_id = ?
+            LIMIT 1
+        ");
+
+        $stmt->execute([$deleteId, $user['id']]);
+
+        $datasetToDelete = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$datasetToDelete) {
+            throw new RuntimeException(
+                'Dataset not found or access denied.'
+            );
+        }
+
+        // Check dashboard configuration references.
+        $stmt = $pdo->prepare("
+            SELECT dashboard_config
+            FROM dashboards
+            WHERE user_id = ?
+              AND deleted_at IS NULL
+        ");
+
+        $stmt->execute([$user['id']]);
+
+        $usedByDashboard = false;
+
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $configJson) {
+            $config = json_decode($configJson ?? '', true);
+
+            if (
+                is_array($config) &&
+                isset($config['dataset_id']) &&
+                (int) $config['dataset_id'] === $deleteId
+            ) {
+                $usedByDashboard = true;
+                break;
+            }
+        }
+
+        // Check direct dashboard relationship.
+        if (!empty($datasetToDelete['dashboard_id'])) {
+            $usedByDashboard = true;
+        }
+
+        // Check whether other datasets depend on this dataset.
+        $stmt = $pdo->prepare("
+            SELECT COUNT(*)
+            FROM datasets
+            WHERE parent_dataset_id = ?
+        ");
+
+        $stmt->execute([$deleteId]);
+
+        $hasChildDatasets = (int) $stmt->fetchColumn() > 0;
+
+        if ($hasChildDatasets) {
+            throw new RuntimeException(
+                'This dataset is linked to other datasets and cannot be deleted yet.'
+            );
+        }
+
+        if ($usedByDashboard) {
+            throw new RuntimeException(
+                'This dataset is still used by a dashboard. Please remove or update that dashboard first.'
+            );
+        }
+
+        // Delete the database record.
+        $stmt = $pdo->prepare("
+            DELETE FROM datasets
+            WHERE id = ? AND user_id = ?
+        ");
+
+        $stmt->execute([$deleteId, $user['id']]);
+
+        // Delete the physical file only inside uploads/datasets.
+        $uploadDirectory = realpath(
+            __DIR__ . '/uploads/datasets'
+        );
+
+        if (
+            $uploadDirectory &&
+            !empty($datasetToDelete['file_path'])
+        ) {
+            $filePath = realpath(
+                __DIR__ . '/' . $datasetToDelete['file_path']
+            );
+
+            if (
+                $filePath &&
+                is_file($filePath) &&
+                strpos(
+                    $filePath,
+                    $uploadDirectory . DIRECTORY_SEPARATOR
+                ) === 0
+            ) {
+                unlink($filePath);
+            }
+        }
+
+        $success = 'Dataset deleted successfully!';
+
+    } catch (Throwable $e) {
+        $error = $e->getMessage();
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| HANDLE DATASET UPLOAD
+|--------------------------------------------------------------------------
+*/
+
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    isset($_FILES['dataset_file'])
+) {
     $destination = null;
 
     try {
         verify_csrf();
 
-        if (
-            !isset($_FILES['dataset_file']) ||
-            $_FILES['dataset_file']['error'] === UPLOAD_ERR_NO_FILE
-        ) {
-            throw new RuntimeException('Please select a dataset file.');
-        }
-
         $file = $_FILES['dataset_file'];
 
+        if (
+            !isset($file) ||
+            $file['error'] === UPLOAD_ERR_NO_FILE
+        ) {
+            throw new RuntimeException(
+                'Please select a dataset file.'
+            );
+        }
+
         if ($file['error'] !== UPLOAD_ERR_OK) {
-            throw new RuntimeException('File upload failed. Please try again.');
+            throw new RuntimeException(
+                'File upload failed. Please try again.'
+            );
         }
 
         if (!is_uploaded_file($file['tmp_name'])) {
-            throw new RuntimeException('Invalid uploaded file.');
+            throw new RuntimeException(
+                'Invalid uploaded file.'
+            );
         }
 
         if ($file['size'] > $maxFileSize) {
-            throw new RuntimeException('File size must not exceed 10 MB.');
+            throw new RuntimeException(
+                'File size must not exceed 10 MB.'
+            );
         }
 
-        $originalName = basename(str_replace('\\', '/', $file['name']));
-        $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+        $originalName = basename(
+            str_replace('\\', '/', $file['name'])
+        );
+
+        $extension = strtolower(
+            pathinfo($originalName, PATHINFO_EXTENSION)
+        );
 
         if (!in_array($extension, $allowedExtensions, true)) {
-            throw new RuntimeException('Only CSV, XLSX and XLS files are supported.');
+            throw new RuntimeException(
+                'Only CSV, XLSX and XLS files are supported.'
+            );
         }
 
         if (!isAllowedDatasetMime($file['tmp_name'], $extension)) {
-            throw new RuntimeException('The uploaded file type does not match its extension.');
+            throw new RuntimeException(
+                'The uploaded file type does not match its extension.'
+            );
         }
 
-        $datasetName = trim($_POST['dataset_name'] ?? '');
+        $datasetName = trim(
+            $_POST['dataset_name'] ?? ''
+        );
 
         if ($datasetName === '') {
-            $datasetName = pathinfo($originalName, PATHINFO_FILENAME);
+            $datasetName = pathinfo(
+                $originalName,
+                PATHINFO_FILENAME
+            );
         }
 
         if (strlen($datasetName) > 255) {
-            throw new RuntimeException('Dataset name must not exceed 255 characters.');
+            throw new RuntimeException(
+                'Dataset name must not exceed 255 characters.'
+            );
         }
 
+        // Create upload directory if it does not exist.
         $uploadDirectory = __DIR__ . '/uploads/datasets/';
 
         if (!is_dir($uploadDirectory)) {
-            if (!mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
-                throw new RuntimeException('Unable to create upload directory.');
+            if (
+                !mkdir($uploadDirectory, 0755, true) &&
+                !is_dir($uploadDirectory)
+            ) {
+                throw new RuntimeException(
+                    'Unable to create upload directory.'
+                );
             }
         }
 
         if (!is_writable($uploadDirectory)) {
-            throw new RuntimeException('Upload directory is not writable.');
+            throw new RuntimeException(
+                'Upload directory is not writable.'
+            );
         }
 
+        // Generate a unique filename.
         $storedFilename = bin2hex(random_bytes(16)) . '.' . $extension;
+
         $destination = $uploadDirectory . $storedFilename;
 
         if (!move_uploaded_file($file['tmp_name'], $destination)) {
-            throw new RuntimeException('Unable to save uploaded file.');
+            throw new RuntimeException(
+                'Unable to save uploaded file.'
+            );
         }
 
         $relativePath = 'uploads/datasets/' . $storedFilename;
-        $sourceType = ($extension === 'csv') ? 'csv' : 'excel';
+
+        $sourceType = ($extension === 'csv')
+            ? 'csv'
+            : 'excel';
 
         $rowCount = 0;
         $columnCount = 0;
         $headers = [];
         $allRows = [];
 
+        // Process CSV files.
         if ($extension === 'csv') {
             $csvData = readCsvDataset($destination);
 
             if ($csvData === null) {
-                throw new RuntimeException('Unable to read the CSV file. Please check your file.');
+                throw new RuntimeException(
+                    'Unable to read the CSV file. Please check your file.'
+                );
             }
 
             $rowCount = $csvData['total_rows'];
             $columnCount = $csvData['total_columns'];
+
             $headers = $csvData['headers'];
             $allRows = $csvData['rows'];
 
@@ -325,8 +408,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['dataset_file'])) {
             ];
         }
 
-        // Excel files are saved and listed, but their contents are not parsed here.
-        // XLS/XLSX parsing requires a spreadsheet library such as PhpSpreadsheet.
+        // Excel files are stored but not parsed here.
         $datasetContent = [
             'dataset_name' => $datasetName,
             'original_filename' => $originalName,
@@ -340,17 +422,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['dataset_file'])) {
 
         $contentJson = json_encode(
             $datasetContent,
-            JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+            JSON_UNESCAPED_UNICODE |
+            JSON_INVALID_UTF8_SUBSTITUTE
         );
 
         if ($contentJson === false) {
-            throw new RuntimeException('Unable to process dataset information.');
+            throw new RuntimeException(
+                'Unable to process dataset information.'
+            );
         }
 
-        /*
-         * Use the datasets columns already present in this project.
-         * source_type is kept as csv/excel for the builder's format filter.
-         */
+        // Save dataset information.
         $stmt = $pdo->prepare("
             INSERT INTO datasets (
                 user_id,
@@ -365,7 +447,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['dataset_file'])) {
                 column_count,
                 source_type,
                 content_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
 
         $stmt->execute([
@@ -384,8 +467,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['dataset_file'])) {
         ]);
 
         $success = 'Dataset uploaded successfully!';
+
     } catch (Throwable $e) {
-        // Remove the saved file if the database insert or processing fails.
+        // Remove the saved file if processing or database insert fails.
         if ($destination && is_file($destination)) {
             unlink($destination);
         }
@@ -406,21 +490,26 @@ $stmt = $pdo->prepare("
     WHERE user_id = ?
     ORDER BY created_at DESC
 ");
+
 $stmt->execute([$user['id']]);
+
 $datasets = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Decode saved dataset information for the upload history table.
 foreach ($datasets as &$dataset) {
     $dataset['content_data'] = [];
 
     if (!empty($dataset['content_json'])) {
-        $decoded = json_decode($dataset['content_json'], true);
+        $decoded = json_decode(
+            $dataset['content_json'],
+            true
+        );
 
         if (is_array($decoded)) {
             $dataset['content_data'] = $decoded;
         }
     }
 }
+
 unset($dataset);
 
 /*
@@ -429,7 +518,7 @@ unset($dataset);
 |--------------------------------------------------------------------------
 */
 
-require 'data_management_header.php';
+require __DIR__ . '/data_management_header.php';
 ?>
 
 <style>
@@ -438,9 +527,22 @@ require 'data_management_header.php';
     margin: 10px auto;
     padding: 0 10px;
 }
-.upload-heading { margin-bottom: 25px; }
-.upload-heading h1 { font-size: 30px; margin-bottom: 8px; }
-.upload-heading p, .muted { color: #927D88; line-height: 1.6; }
+
+.upload-heading {
+    margin-bottom: 25px;
+}
+
+.upload-heading h1 {
+    font-size: 30px;
+    margin-bottom: 8px;
+}
+
+.upload-heading p,
+.muted {
+    color: #927D88;
+    line-height: 1.6;
+}
+
 .upload-card {
     background: #fff;
     padding: 30px;
@@ -449,11 +551,13 @@ require 'data_management_header.php';
     margin-bottom: 25px;
     box-shadow: 0 12px 35px rgba(126, 35, 75, .06);
 }
+
 .upload-card h2 {
     margin-bottom: 10px;
     color: #35212C;
     font-family: 'Manrope', sans-serif;
 }
+
 .upload-area {
     display: block;
     border: 2px dashed #E7A0BE;
@@ -464,11 +568,31 @@ require 'data_management_header.php';
     cursor: pointer;
     transition: .2s;
 }
-.upload-area:hover { background: #FFF0F6; border-color: #9F2457; }
-.upload-icon { font-size: 42px; margin-bottom: 12px; }
-.upload-area h3 { margin-bottom: 8px; color: #35212C; }
-.upload-area p { color: #927D88; font-size: 14px; }
-.upload-area input { display: none; }
+
+.upload-area:hover {
+    background: #FFF0F6;
+    border-color: #9F2457;
+}
+
+.upload-icon {
+    font-size: 42px;
+    margin-bottom: 12px;
+}
+
+.upload-area h3 {
+    margin-bottom: 8px;
+    color: #35212C;
+}
+
+.upload-area p {
+    color: #927D88;
+    font-size: 14px;
+}
+
+.upload-area input {
+    display: none;
+}
+
 .dataset-input {
     width: 100%;
     padding: 13px 14px;
@@ -481,10 +605,12 @@ require 'data_management_header.php';
     color: #35212C;
     outline: none;
 }
+
 .dataset-input:focus {
     border-color: #ED86B0;
     box-shadow: 0 0 0 3px rgba(237, 134, 176, .15);
 }
+
 .upload-btn {
     display: inline-block;
     background: linear-gradient(110deg, #A51D65, #D6538C);
@@ -497,34 +623,119 @@ require 'data_management_header.php';
     font-family: 'DM Sans', sans-serif;
     transition: .2s ease;
 }
+
 .upload-btn:hover {
     background: linear-gradient(110deg, #76183F, #A51D65);
     transform: translateY(-2px);
 }
-.file-name { margin-top: 15px; color: #9F2457; font-weight: 600; font-size: 13px; }
-.upload-alert { padding: 14px 16px; border-radius: 10px; margin-bottom: 20px; font-size: 13px; }
-.upload-success { background: #EAF8EF; color: #18733C; border: 1px solid #CDEBD6; }
-.upload-error { background: #FFF0F2; color: #B52F4C; border: 1px solid #F5CCD5; }
-.dataset-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin: 20px 0; }
-.stat-box { background: #FFF8FB; border: 1px solid #F0DCE6; padding: 22px; border-radius: 14px; }
-.stat-box p { color: #927D88; margin-bottom: 8px; }
-.stat-box h2 { color: #9F2457; font-size: 27px; margin: 0; }
-.stat-box span { color: #927D88; font-size: 12px; }
-.table-wrapper { width: 100%; overflow-x: auto; margin-top: 18px; border: 1px solid #F0DCE6; border-radius: 12px; }
-.dataset-table { width: 100%; border-collapse: collapse; min-width: 650px; }
-.dataset-table th, .dataset-table td { padding: 14px; border-bottom: 1px solid #F0DCE6; text-align: left; font-size: 13px; }
-.dataset-table th { background: #FFF0F6; color: #9F2457; font-weight: 700; }
-.dataset-table td { color: #57434E; }
-.dataset-table tr:hover td { background: #FFF8FB; }
-.dataset-table tr:last-child td { border-bottom: none; }
-.format-info { margin-top: 18px; color: #927D88; font-size: 13px; }
-.muted { color: #927D88; font-size: 13px; }
-@media (max-width: 650px) {
-    .upload-card { padding: 18px; }
-    .upload-heading h1 { font-size: 24px; }
-    .dataset-stats { grid-template-columns: 1fr; }
-    .upload-area { padding: 30px 15px; }
+
+.file-name {
+    margin-top: 15px;
+    color: #9F2457;
+    font-weight: 600;
+    font-size: 13px;
 }
+
+.upload-alert {
+    padding: 14px 16px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    font-size: 13px;
+}
+
+.upload-success {
+    background: #EAF8EF;
+    color: #18733C;
+    border: 1px solid #CDEBD6;
+}
+
+.upload-error {
+    background: #FFF0F2;
+    color: #B52F4C;
+    border: 1px solid #F5CCD5;
+}
+
+.dataset-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    margin: 20px 0;
+}
+
+.stat-box {
+    background: #FFF8FB;
+    border: 1px solid #F0DCE6;
+    padding: 22px;
+    border-radius: 14px;
+}
+
+.stat-box p {
+    color: #927D88;
+    margin-bottom: 8px;
+}
+
+.stat-box h2 {
+    color: #9F2457;
+    font-size: 27px;
+    margin: 0;
+}
+
+.stat-box span {
+    color: #927D88;
+    font-size: 12px;
+}
+
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    margin-top: 18px;
+    border: 1px solid #F0DCE6;
+    border-radius: 12px;
+}
+
+.dataset-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 650px;
+}
+
+.dataset-table th,
+.dataset-table td {
+    padding: 14px;
+    border-bottom: 1px solid #F0DCE6;
+    text-align: left;
+    font-size: 13px;
+}
+
+.dataset-table th {
+    background: #FFF0F6;
+    color: #9F2457;
+    font-weight: 700;
+}
+
+.dataset-table td {
+    color: #57434E;
+}
+
+.dataset-table tr:hover td {
+    background: #FFF8FB;
+}
+
+.dataset-table tr:last-child td {
+    border-bottom: none;
+}
+
+.format-info {
+    margin-top: 18px;
+    color: #927D88;
+    font-size: 13px;
+}
+
+.muted {
+    color: #927D88;
+    font-size: 13px;
+}
+
 .delete-dataset-btn {
     background: #fff0f2;
     color: #c03959;
@@ -540,49 +751,99 @@ require 'data_management_header.php';
     background: #c03959;
     color: #fff;
 }
+
+@media (max-width: 650px) {
+    .upload-card {
+        padding: 18px;
+    }
+
+    .upload-heading h1 {
+        font-size: 24px;
+    }
+
+    .dataset-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .upload-area {
+        padding: 30px 15px;
+    }
+}
 </style>
 
+<!--
+|--------------------------------------------------------------------------
+| UPLOAD DATASET PAGE CONTENT
+|--------------------------------------------------------------------------
+-->
+
 <section class="upload-page">
+
     <div class="upload-heading">
         <p class="eyebrow">DATA MANAGEMENT</p>
         <h1>Upload Dataset</h1>
-        <p>Upload your CSV or Excel files. CSV files will display a data preview after uploading.</p>
+        <p>
+            Upload your CSV or Excel files.
+            CSV files will display a data preview after uploading.
+        </p>
     </div>
 
     <?php if ($success): ?>
-        <div class="upload-alert upload-success"><?= e($success) ?></div>
+        <div class="upload-alert upload-success">
+            <?= e($success) ?>
+        </div>
     <?php endif; ?>
 
     <?php if ($error): ?>
-        <div class="upload-alert upload-error"><?= e($error) ?></div>
+        <div class="upload-alert upload-error">
+            <?= e($error) ?>
+        </div>
     <?php endif; ?>
+
+    <!-- CSV PREVIEW -->
 
     <?php if (!empty($previewData)): ?>
         <div class="upload-card">
+
             <h2>Dataset Information</h2>
-            <p class="muted">Your CSV dataset has been processed successfully.</p>
+
+            <p class="muted">
+                Your CSV dataset has been processed successfully.
+            </p>
 
             <div class="dataset-stats">
+
                 <div class="stat-box">
                     <p>Total Records</p>
-                    <h2><?= number_format($previewData['total_rows']) ?></h2>
+                    <h2>
+                        <?= number_format($previewData['total_rows']) ?>
+                    </h2>
                     <span>Rows</span>
                 </div>
+
                 <div class="stat-box">
                     <p>Total Columns</p>
-                    <h2><?= number_format($previewData['total_columns']) ?></h2>
+                    <h2>
+                        <?= number_format($previewData['total_columns']) ?>
+                    </h2>
                     <span>Columns</span>
                 </div>
+
             </div>
 
             <h2>Data Preview</h2>
+
             <p class="muted">
-                Showing first <?= count($previewData['rows']) ?>
-                of <?= number_format($previewData['total_rows']) ?> records.
+                Showing first
+                <?= count($previewData['rows']) ?>
+                of
+                <?= number_format($previewData['total_rows']) ?>
+                records.
             </p>
 
             <div class="table-wrapper">
                 <table class="dataset-table">
+
                     <thead>
                         <tr>
                             <?php foreach ($previewData['headers'] as $header): ?>
@@ -590,6 +851,7 @@ require 'data_management_header.php';
                             <?php endforeach; ?>
                         </tr>
                     </thead>
+
                     <tbody>
                         <?php foreach ($previewData['rows'] as $row): ?>
                             <tr>
@@ -599,16 +861,33 @@ require 'data_management_header.php';
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
+
                 </table>
             </div>
+
         </div>
     <?php endif; ?>
 
-    <div class="upload-card">
-        <form action="data_upload.php" method="POST" enctype="multipart/form-data">
-            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+    <!-- UPLOAD FORM -->
 
-            <label for="dataset_name"><strong>Dataset Name</strong></label>
+    <div class="upload-card">
+
+        <form
+            action="data_upload.php"
+            method="POST"
+            enctype="multipart/form-data"
+        >
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?= e(csrf_token()) ?>"
+            >
+
+            <label for="dataset_name">
+                <strong>Dataset Name</strong>
+            </label>
+
             <input
                 type="text"
                 id="dataset_name"
@@ -619,10 +898,15 @@ require 'data_management_header.php';
             >
 
             <label class="upload-area" for="dataset_file">
+
                 <div class="upload-icon">📁</div>
+
                 <h3>Drag and drop your dataset here</h3>
+
                 <p>or click below to browse files</p>
+
                 <span class="upload-btn">Browse Files</span>
+
                 <input
                     type="file"
                     id="dataset_file"
@@ -630,26 +914,48 @@ require 'data_management_header.php';
                     accept=".csv,.xlsx,.xls"
                     required
                 >
-                <div class="file-name" id="fileName">No file selected</div>
+
+                <div class="file-name" id="fileName">
+                    No file selected
+                </div>
+
             </label>
 
             <p class="format-info">
-                Supported formats: CSV, XLSX, XLS. Maximum file size: 10 MB.
+                Supported formats: CSV, XLSX, XLS.
+                Maximum file size: 10 MB.
             </p>
+
             <br>
-            <button type="submit" class="upload-btn">Upload Dataset</button>
+
+            <button type="submit" class="upload-btn">
+                Upload Dataset
+            </button>
+
         </form>
+
     </div>
 
+    <!-- UPLOADED DATASETS HISTORY -->
+
     <div class="upload-card">
+
         <h2>Your Uploaded Datasets</h2>
-        <p class="muted">Manage the datasets you have uploaded.</p>
+
+        <p class="muted">
+            Manage the datasets you have uploaded.
+        </p>
 
         <?php if (empty($datasets)): ?>
+
             <p>No datasets uploaded yet.</p>
+
         <?php else: ?>
+
             <div class="table-wrapper">
+
                 <table class="dataset-table">
+
                     <thead>
                         <tr>
                             <th>Dataset Name</th>
@@ -660,60 +966,123 @@ require 'data_management_header.php';
                             <th>Action</th>
                         </tr>
                     </thead>
+
                     <tbody>
+
                         <?php foreach ($datasets as $dataset): ?>
+
                             <?php
                             $content = $dataset['content_data'];
-                            $displayDatasetName = $dataset['dataset_name']
+
+                            $displayDatasetName =
+                                $dataset['dataset_name']
                                 ?? $content['dataset_name']
-                                ?? pathinfo($dataset['file_name'] ?? '', PATHINFO_FILENAME);
-                            $fileType = $dataset['file_type']
+                                ?? pathinfo(
+                                    $dataset['file_name'] ?? '',
+                                    PATHINFO_FILENAME
+                                );
+
+                            $fileType =
+                                $dataset['file_type']
                                 ?? $content['file_type']
-                                ?? pathinfo($dataset['file_name'] ?? '', PATHINFO_EXTENSION);
+                                ?? pathinfo(
+                                    $dataset['file_name'] ?? '',
+                                    PATHINFO_EXTENSION
+                                );
                             ?>
+
                             <tr>
-                                <td><strong><?= e($displayDatasetName) ?></strong></td>
-                                <td><?= e($dataset['file_name'] ?? '') ?></td>
-                                <td><?= strtoupper(e($fileType)) ?></td>
-                                <td><?= number_format((int) ($dataset['row_count'] ?? 0)) ?></td>
-                                <td><?= e($dataset['created_at'] ?? '') ?></td>
+
                                 <td>
-    <form method="POST" action="data_upload.php"
-          onsubmit="return confirm('Are you sure you want to delete this dataset? This action cannot be undone.');">
+                                    <strong>
+                                        <?= e($displayDatasetName) ?>
+                                    </strong>
+                                </td>
 
-        <input type="hidden" name="csrf_token"
-               value="<?= e(csrf_token()) ?>">
+                                <td>
+                                    <?= e($dataset['file_name'] ?? '') ?>
+                                </td>
 
-        <input type="hidden" name="delete_dataset_id"
-               value="<?= (int) $dataset['id'] ?>">
+                                <td>
+                                    <?= strtoupper(e($fileType)) ?>
+                                </td>
 
-        <button type="submit" class="delete-dataset-btn">
-            Delete
-        </button>
-    </form>
-</td>
+                                <td>
+                                    <?= number_format(
+                                        (int) ($dataset['row_count'] ?? 0)
+                                    ) ?>
+                                </td>
+
+                                <td>
+                                    <?= e($dataset['created_at'] ?? '') ?>
+                                </td>
+
+                                <td>
+
+                                    <form
+                                        method="POST"
+                                        action="data_upload.php"
+                                        onsubmit="return confirm('Are you sure you want to delete this dataset? This action cannot be undone.');"
+                                    >
+
+                                        <input
+                                            type="hidden"
+                                            name="csrf_token"
+                                            value="<?= e(csrf_token()) ?>"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="delete_dataset_id"
+                                            value="<?= (int) $dataset['id'] ?>"
+                                        >
+
+                                        <button
+                                            type="submit"
+                                            class="delete-dataset-btn"
+                                        >
+                                            Delete
+                                        </button>
+
+                                    </form>
+
+                                </td>
+
                             </tr>
+
                         <?php endforeach; ?>
+
                     </tbody>
+
                 </table>
+
             </div>
+
         <?php endif; ?>
+
     </div>
+
 </section>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
     const fileInput = document.getElementById('dataset_file');
     const fileName = document.getElementById('fileName');
 
     if (fileInput && fileName) {
+
         fileInput.addEventListener('change', function () {
+
             fileName.textContent = this.files.length > 0
                 ? 'Selected file: ' + this.files[0].name
                 : 'No file selected';
+
         });
+
     }
+
 });
 </script>
 
-<?php require 'data_management_footer.php'; ?>
+<?php require __DIR__ . '/data_management_footer.php'; ?>
