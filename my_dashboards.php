@@ -12,78 +12,109 @@ $stmt = $pdo->prepare("
     WHERE user_id = ? AND deleted_at IS NULL
     ORDER BY updated_at DESC
 ");
+
 $stmt->execute([$user['id']]);
 $dashboards = $stmt->fetchAll();
-
-$currentPage = basename($_SERVER['PHP_SELF']);
-
-$navItems = [
-    ['file' => 'dashboard.php', 'icon' => '⌂', 'label' => 'Home'],
-    ['file' => 'my_dashboards.php', 'icon' => '▦', 'label' => 'My Dashboards'],
-    ['file' => 'create_dashboard.php', 'icon' => '✎', 'label' => 'Dashboard Builder'],
-    ['file' => 'analytics.php', 'icon' => '▥', 'label' => 'Analytics'],
-    ['file' => 'templates.php', 'icon' => '▧', 'label' => 'Templates'],
-    ['file' => 'data_upload.php', 'icon' => '⇧', 'label' => 'Upload Dataset'],
-    ['file' => 'data_preparation.php', 'icon' => '⚙', 'label' => 'Data Preparation'],
-];
 
 require 'partials_header.php';
 ?>
 
 <link rel="stylesheet" href="assets/dashboard.css">
 
-<div class="vizzy-shell">
+<style>
+/* REMOVE LEFT SIDEBAR AND USE FULL WIDTH */
 
-    <!-- SIDEBAR -->
-    <aside class="side-nav">
+.vizzy-shell.no-side-nav {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 100vh;
+}
 
-        <a class="side-brand" href="dashboard.php">
-            VIZZY<span>.</span>
-        </a>
+.vizzy-shell.no-side-nav .dash-main {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin-left: 0 !important;
+    grid-column: 1 / -1 !important;
+    box-sizing: border-box;
+}
 
-        <div class="side-label">WORKSPACE</div>
+/* DELETE BUTTON */
 
-        <?php foreach ($navItems as $item): ?>
-            <a class="side-link <?= $currentPage === $item['file'] ? 'active' : '' ?>"
-               href="<?= e($item['file']) ?>">
-                <span><?= e($item['icon']) ?></span>
-                <?= e($item['label']) ?>
-            </a>
-        <?php endforeach; ?>
+.delete-dashboard-form {
+    display: inline-flex;
+    margin: 0;
+}
 
-        <div class="side-label">ACCOUNT</div>
+.delete-dashboard-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 12px;
+    border: 1px solid #f0c6d4;
+    border-radius: 7px;
+    background: #fff5f7;
+    color: #b42350;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .2s ease;
+}
 
-        <a class="side-link <?= $currentPage === 'profile.php' ? 'active' : '' ?>"
-           href="profile.php">
-            <span>◎</span> My Profile
-        </a>
+.delete-dashboard-button:hover {
+    background: #b42350;
+    border-color: #b42350;
+    color: #fff;
+}
 
-        <a class="side-link <?= $currentPage === 'notifications.php' ? 'active' : '' ?>"
-           href="notifications.php">
-            <span>♧</span> Notifications
-        </a>
+/* ACTION MENU */
 
-        <a class="side-link" href="logout.php">
-            <span>↗</span> Logout
-        </a>
+.action-menu {
+    display: none;
+}
 
-        <div class="side-help">
-            <strong>Need a hand?</strong>
-            <p>Build clear insights from your business data.</p>
-            <a href="templates.php">Explore templates →</a>
-        </div>
+.action-menu.show {
+    display: block;
+}
 
-    </aside>
+/* RESPONSIVE */
 
-    <!-- MAIN CONTENT -->
+@media (max-width: 768px) {
+    .vizzy-shell.no-side-nav .dash-main {
+        width: 100% !important;
+        padding-left: 18px;
+        padding-right: 18px;
+    }
+}
+
+@media (max-width: 550px) {
+    .manage-card-footer {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .card-actions {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+}
+</style>
+
+<div class="vizzy-shell no-side-nav">
+
     <main class="dash-main">
 
         <!-- PAGE HEADER -->
+
         <div class="dash-topline">
 
             <div>
                 <span class="crumb">WORKSPACE / DASHBOARDS</span>
+
                 <h1>My Dashboards</h1>
+
                 <p class="subheading">
                     Organise, access and manage all your dashboards.
                 </p>
@@ -100,10 +131,12 @@ require 'partials_header.php';
         <?php show_flash(); ?>
 
         <!-- SEARCH AND SORT TOOLBAR -->
+
         <div class="manage-toolbar">
 
             <div class="search-wrap">
                 <span>⌕</span>
+
                 <input
                     id="dashboardSearch"
                     type="search"
@@ -126,6 +159,7 @@ require 'partials_header.php';
         </div>
 
         <!-- DASHBOARD CARDS -->
+
         <?php if ($dashboards): ?>
 
             <div class="dashboard-card-grid" id="dashboardGrid">
@@ -140,6 +174,7 @@ require 'partials_header.php';
                     >
 
                         <!-- DASHBOARD PREVIEW -->
+
                         <div class="manage-preview <?= e($d['template_key']) ?>">
 
                             <div class="mock-kpis">
@@ -163,6 +198,7 @@ require 'partials_header.php';
                         </div>
 
                         <!-- CARD BODY -->
+
                         <div class="manage-card-body">
 
                             <div class="manage-card-heading">
@@ -176,6 +212,7 @@ require 'partials_header.php';
                                 </div>
 
                                 <!-- FAVOURITE -->
+
                                 <form method="post" action="dashboard_actions.php">
 
                                     <input
@@ -184,7 +221,11 @@ require 'partials_header.php';
                                         value="<?= e(csrf_token()) ?>"
                                     >
 
-                                    <input type="hidden" name="action" value="favorite">
+                                    <input
+                                        type="hidden"
+                                        name="action"
+                                        value="favorite"
+                                    >
 
                                     <input
                                         type="hidden"
@@ -203,6 +244,7 @@ require 'partials_header.php';
                             </div>
 
                             <!-- CARD FOOTER -->
+
                             <div class="manage-card-footer">
 
                                 <small>
@@ -233,19 +275,58 @@ require 'partials_header.php';
                                         target="_blank"
                                     >Download PDF</a>
 
+                                    <!-- DIRECT DELETE BUTTON -->
+
+                                    <form
+                                        method="post"
+                                        action="dashboard_actions.php"
+                                        class="delete-dashboard-form"
+                                        onsubmit="return confirm('Are you sure you want to move this dashboard to Recycle Bin?');"
+                                    >
+
+                                        <input
+                                            type="hidden"
+                                            name="csrf_token"
+                                            value="<?= e(csrf_token()) ?>"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="action"
+                                            value="delete"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="id"
+                                            value="<?= (int)$d['id'] ?>"
+                                        >
+
+                                        <button
+                                            type="submit"
+                                            class="delete-dashboard-button"
+                                            title="Move dashboard to Recycle Bin"
+                                        >
+                                            🗑 Delete
+                                        </button>
+
+                                    </form>
+
+                                    <!-- MORE ACTIONS -->
+
                                     <button
                                         type="button"
                                         class="more-button"
                                         onclick="document.getElementById('menu-<?= (int)$d['id'] ?>').classList.toggle('show')"
                                     >•••</button>
 
-                                    <!-- ACTION MENU -->
                                     <div
                                         class="action-menu"
                                         id="menu-<?= (int)$d['id'] ?>"
                                     >
 
                                         <!-- RENAME -->
+
                                         <form
                                             method="post"
                                             action="dashboard_actions.php"
@@ -282,6 +363,7 @@ require 'partials_header.php';
                                         </form>
 
                                         <!-- DUPLICATE -->
+
                                         <form
                                             method="post"
                                             action="dashboard_actions.php"
@@ -309,37 +391,6 @@ require 'partials_header.php';
 
                                         </form>
 
-                                        <!-- DELETE -->
-                                        <form
-                                            method="post"
-                                            action="dashboard_actions.php"
-                                            onsubmit="return confirm('Move this dashboard to Recycle Bin?');"
-                                        >
-
-                                            <input
-                                                type="hidden"
-                                                name="csrf_token"
-                                                value="<?= e(csrf_token()) ?>"
-                                            >
-
-                                            <input
-                                                type="hidden"
-                                                name="action"
-                                                value="delete"
-                                            >
-
-                                            <input
-                                                type="hidden"
-                                                name="id"
-                                                value="<?= (int)$d['id'] ?>"
-                                            >
-
-                                            <button class="danger-action">
-                                                Move to Recycle Bin
-                                            </button>
-
-                                        </form>
-
                                     </div>
 
                                 </div>
@@ -355,6 +406,7 @@ require 'partials_header.php';
             </div>
 
             <!-- NO SEARCH RESULTS -->
+
             <div class="empty-panel" id="noSearchResults" hidden>
                 <strong>No matching dashboards</strong>
                 <p>Try another search term or change the sorting.</p>
@@ -363,6 +415,7 @@ require 'partials_header.php';
         <?php else: ?>
 
             <!-- EMPTY DASHBOARD STATE -->
+
             <div class="empty-panel">
 
                 <div class="empty-symbol">▦</div>
