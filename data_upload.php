@@ -11,7 +11,117 @@ $previewData = null;
 
 $allowedExtensions = ['csv', 'xlsx', 'xls'];
 $maxFileSize = 10 * 1024 * 1024;
+/*
+|--------------------------------------------------------------------------
+| HANDLE DATASET DELETE
+|--------------------------------------------------------------------------
+*/
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_dataset_id'])) {
+    try {
+        verify_csrf();
+
+        $deleteId = filter_input(
+            INPUT_POST,
+            'delete_dataset_id',
+            FILTER_VALIDATE_INT
+        );
+
+        if (!$deleteId) {
+            throw new RuntimeException('Invalid dataset selected.');
+        }
+
+        // Find dataset owned by the logged-in user.
+        $stmt = $pdo->prepare("
+            SELECT *
+            FROM datasets
+            WHERE id = ? AND user_id = ?
+            LIMIT 1
+        ");
+        $stmt->execute([$deleteId, $user['id']]);
+        $datasetToDelete = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$datasetToDelete) {
+            throw new RuntimeException('Dataset not found or access denied.');
+        }
+
+        // Check whether this dataset is still linked to a dashboard.
+        $stmt = $pdo->prepare("
+            SELECT dashboard_config
+            FROM dashboards
+            WHERE user_id = ?
+              AND deleted_at IS NULL
+        ");
+        $stmt->execute([$user['id']]);
+
+        $usedByDashboard = false;
+
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $configJson) {
+            $config = json_decode($configJson ?? '', true);
+
+            if (
+                is_array($config) &&
+                isset($config['dataset_id']) &&
+                (int) $config['dataset_id'] === $deleteId
+            ) {
+                $usedByDashboard = true;
+                break;
+            }
+        }
+        // Check whether this dataset is directly linked to a dashboard.
+if (!empty($datasetToDelete['dashboard_id'])) {
+    $usedByDashboard = true;
+}
+
+// Check whether other datasets depend on this dataset.
+$stmt = $pdo->prepare("
+    SELECT COUNT(*)
+    FROM datasets
+    WHERE parent_dataset_id = ?
+");
+$stmt->execute([$deleteId]);
+
+$hasChildDatasets = (int) $stmt->fetchColumn() > 0;
+
+if ($hasChildDatasets) {
+    throw new RuntimeException(
+        'This dataset is linked to other datasets and cannot be deleted yet.'
+    );
+}
+        if ($usedByDashboard) {
+            throw new RuntimeException(
+                'This dataset is still used by a dashboard. Please remove or update that dashboard first.'
+            );
+        }
+
+        // Delete database record first.
+        $stmt = $pdo->prepare("
+            DELETE FROM datasets
+            WHERE id = ? AND user_id = ?
+        ");
+        $stmt->execute([$deleteId, $user['id']]);
+
+        // Delete the physical file only if it is inside the dataset upload folder.
+        $uploadDirectory = realpath(__DIR__ . '/uploads/datasets');
+
+        if ($uploadDirectory && !empty($datasetToDelete['file_path'])) {
+            $filePath = realpath(__DIR__ . '/' . $datasetToDelete['file_path']);
+
+            if (
+                $filePath &&
+                is_file($filePath) &&
+                strpos($filePath, $uploadDirectory . DIRECTORY_SEPARATOR) === 0
+            ) {
+                unlink($filePath);
+            }
+        }
+
+        $success = 'Dataset deleted successfully!';
+
+    } catch (Throwable $e) {
+        $error = $e->getMessage();
+    }
+}
 /**
  * Read a CSV file and return all rows plus the first five rows for preview.
  */
@@ -120,7 +230,7 @@ function isAllowedDatasetMime($temporaryPath, $extension)
 |--------------------------------------------------------------------------
 */
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['dataset_file'])) {
     $destination = null;
 
     try {
@@ -415,6 +525,21 @@ require 'data_management_header.php';
     .dataset-stats { grid-template-columns: 1fr; }
     .upload-area { padding: 30px 15px; }
 }
+.delete-dataset-btn {
+    background: #fff0f2;
+    color: #c03959;
+    border: 1px solid #f2c5d0;
+    padding: 8px 15px;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.delete-dataset-btn:hover {
+    background: #c03959;
+    color: #fff;
+}
 </style>
 
 <section class="upload-page">
@@ -532,6 +657,7 @@ require 'data_management_header.php';
                             <th>Format</th>
                             <th>Total Records</th>
                             <th>Uploaded At</th>
+                            <th>Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -551,6 +677,21 @@ require 'data_management_header.php';
                                 <td><?= strtoupper(e($fileType)) ?></td>
                                 <td><?= number_format((int) ($dataset['row_count'] ?? 0)) ?></td>
                                 <td><?= e($dataset['created_at'] ?? '') ?></td>
+                                <td>
+    <form method="POST" action="data_upload.php"
+          onsubmit="return confirm('Are you sure you want to delete this dataset? This action cannot be undone.');">
+
+        <input type="hidden" name="csrf_token"
+               value="<?= e(csrf_token()) ?>">
+
+        <input type="hidden" name="delete_dataset_id"
+               value="<?= (int) $dataset['id'] ?>">
+
+        <button type="submit" class="delete-dataset-btn">
+            Delete
+        </button>
+    </form>
+</td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

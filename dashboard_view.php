@@ -63,7 +63,6 @@ if ($dataset) {
     $projectRoot = __DIR__;
     $possiblePaths = [];
 
-    // First: use saved file_path.
     if (!empty($dataset['file_path'])) {
         $savedPath = $dataset['file_path'];
 
@@ -74,7 +73,6 @@ if ($dataset) {
         }
     }
 
-    // Second: use stored filename.
     if (!empty($dataset['stored_filename'])) {
         $possiblePaths[] =
             $projectRoot . DIRECTORY_SEPARATOR .
@@ -92,7 +90,6 @@ if ($dataset) {
         }
     }
 
-    // READ CSV FILE
     if ($csvPath && strtolower(pathinfo($csvPath, PATHINFO_EXTENSION)) === 'csv') {
 
         $handle = fopen($csvPath, 'r');
@@ -103,7 +100,6 @@ if ($dataset) {
 
             if (is_array($headers)) {
 
-                // Remove UTF-8 BOM.
                 $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', $headers[0]);
 
                 $headers = array_map(function ($header) {
@@ -138,7 +134,7 @@ if ($dataset) {
         $fileAvailable = !empty($headers);
     }
 
-    // FALLBACK: READ content_json IF AVAILABLE.
+    // FALLBACK: content_json
     if (!$rows && !empty($dataset['content_json'])) {
 
         $decoded = json_decode($dataset['content_json'], true);
@@ -223,7 +219,6 @@ $quantityCol = findColumn($headers, [
     'quantity', 'units', 'qty'
 ]);
 
-// Prioritise actual sales/revenue columns.
 $revenueCol = findColumn($headers, [
     'total sales',
     'total revenue',
@@ -235,7 +230,6 @@ $revenueCol = findColumn($headers, [
     'grand total'
 ]);
 
-// Fallback to another numeric column, excluding quantity.
 if (!$revenueCol) {
 
     foreach ($headers as $header) {
@@ -257,7 +251,6 @@ if (!$revenueCol) {
     }
 }
 
-// Identify order ID.
 $orderCol = findColumn($headers, [
     'order id',
     'transaction id',
@@ -334,8 +327,8 @@ $averageOrderValue = $totalOrders > 0
     ? $totalRevenue / $totalOrders
     : 0;
 
-// TOP CATEGORY
 arsort($categoryData);
+
 $topCategory = $categoryData
     ? array_key_first($categoryData)
     : '—';
@@ -400,10 +393,8 @@ ksort($dateSales);
 $dateLabels = array_keys($dateSales);
 $dateValues = array_values($dateSales);
 
-// AUTO-GENERATED CHART FROM BUILDER
+// BUILDER CONFIGURATION
 $chartConfig = $config['main_chart'] ?? [];
-
-$automaticAnalysis = $config['automatic_analysis'] ?? [];
 
 $builderLabels = $chartConfig['labels'] ?? [];
 $builderValues = $chartConfig['values'] ?? [];
@@ -476,6 +467,7 @@ require 'partials_header.php';
     border-radius: 12px;
     padding: 18px;
     box-shadow: 0 2px 8px rgba(0,0,0,.04);
+    transition: outline .15s ease;
 }
 
 .analytics-chart.wide {
@@ -491,6 +483,7 @@ require 'partials_header.php';
 .analytics-chart canvas {
     width: 100% !important;
     max-height: 320px;
+    cursor: pointer;
 }
 
 .analytics-table {
@@ -534,39 +527,12 @@ require 'partials_header.php';
     color: #827b88;
 }
 
-@media(max-width: 800px) {
-    .analytics-kpis {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .analytics-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .analytics-chart.wide {
-        grid-column: auto;
-    }
-}
-
-@media print {
-    .side-nav,
-    .dash-topline .btn-outline,
-    .crumb {
-        display: none !important;
-    }
-
-    .vizzy-shell {
-        display: block !important;
-    }
-
-    .analytics-chart,
-    .analytics-kpi {
-        break-inside: avoid;
-    }
-}
-/* DASHBOARD CUSTOMIZATION PANEL */
+/* CUSTOMIZATION PANEL */
 
 .customize-panel {
+    position: relative;
+    z-index: 10;
+    pointer-events: auto;
     background: #fff;
     border: 1px solid #f0dce7;
     border-radius: 14px;
@@ -578,6 +544,11 @@ require 'partials_header.php';
 .customize-panel h3 {
     color: #9f2457;
     margin-bottom: 20px;
+}
+
+.customize-panel h4 {
+    color: #514957;
+    margin-top: 18px;
 }
 
 .customize-panel label {
@@ -599,9 +570,13 @@ require 'partials_header.php';
 .customize-panel input[type="color"] {
     height: 45px;
     cursor: pointer;
+    padding: 4px;
 }
 
 .customize-panel button {
+    position: relative;
+    z-index: 11;
+    pointer-events: auto;
     margin-top: 18px;
     padding: 11px 20px;
     border: none;
@@ -609,6 +584,60 @@ require 'partials_header.php';
     background: #9f2457;
     color: white;
     cursor: pointer;
+}
+
+.customize-panel button:hover {
+    background: #7f1d46;
+}
+
+#chartSelectionMessage {
+    color: #827b88;
+    margin-top: 15px;
+}
+
+.dashboard-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+@media(max-width: 800px) {
+    .analytics-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .analytics-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .analytics-chart.wide {
+        grid-column: auto;
+    }
+}
+
+@media(max-width: 550px) {
+    .dashboard-toolbar {
+        width: 100%;
+    }
+}
+
+@media print {
+    .side-nav,
+    .dashboard-toolbar,
+    .crumb,
+    .customize-panel {
+        display: none !important;
+    }
+
+    .vizzy-shell {
+        display: block !important;
+    }
+
+    .analytics-chart,
+    .analytics-kpi {
+        break-inside: avoid;
+    }
 }
 </style>
 
@@ -638,27 +667,21 @@ require 'partials_header.php';
                 </p>
             </div>
 
-           <div class="dashboard-toolbar">
-    <button type="button" class="btn-outline" id="customizeBtn">
-        ⚙ Customize
-    </button>
+            <div class="dashboard-toolbar">
 
-    <button type="button" class="btn-outline" id="addChartBtn">
-        + Add Chart
-    </button>
+                <button type="button" class="btn-outline" id="customizeBtn">
+                    ⚙ Customize
+                </button>                                
 
-    <button type="button" class="btn-outline" id="addKpiBtn">
-        + Add KPI
-    </button>
+                <button type="button" class="btn-outline" id="saveChangesBtn">
+                    Save Changes
+                </button>
 
-    <button type="button" class="btn-outline" id="saveChangesBtn">
-        Save Changes
-    </button>
+                <a href="my_dashboards.php" class="btn-outline">
+                    ← Back
+                </a>
 
-    <a href="my_dashboards.php" class="btn-outline">
-        ← Back
-    </a>
-</div>
+            </div>
         </div>
 
         <?php if (!$dataset): ?>
@@ -679,36 +702,51 @@ require 'partials_header.php';
             </div>
 
         <?php else: ?>
-<div class="customize-panel" id="customizePanel" style="display:none;">
 
-    <h3>Dashboard Customization</h3>
+            <div class="customize-panel" id="customizePanel" style="display:none;">
 
-    <label>Dashboard Title</label>
-    <input type="text"
-           id="editDashboardTitle"
-           value="<?= e($dashboard['title']) ?>">
+                <h3>Dashboard Customization</h3>
 
-    <label>Chart Type</label>
-    <select id="editChartType">
-        <option value="bar">Bar Chart</option>
-        <option value="line">Line Chart</option>
-        <option value="pie">Pie Chart</option>
-        <option value="area">Area Chart</option>
-        <option value="donut">Donut Chart</option>
-    </select>
+                <label>Dashboard Title</label>
+                <input type="text"
+                       id="editDashboardTitle"
+                       value="<?= e($dashboard['title']) ?>">
 
-    <label>Chart Color</label>
-    <input type="color"
-           id="editChartColor"
-           value="<?= e($chartConfig['color'] ?? '#9f2457') ?>">
+                <div id="chartOptions" style="display:none;">
 
-    <button type="button" id="applyCustomizationBtn">
-        Apply Changes
-    </button>
+                    <hr>
 
-</div>
+                    <h4>Selected Chart</h4>
+                    <p id="selectedChartName">No chart selected</p>
+
+                    <label>Chart Type</label>
+                    <select id="editChartType">
+                        <option value="bar">Bar Chart</option>
+                        <option value="line">Line Chart</option>
+                        <option value="pie">Pie Chart</option>
+                        <option value="area">Area Chart</option>
+                        <option value="donut">Donut Chart</option>
+                    </select>
+
+                    <label>Chart Color</label>
+                    <input type="color"
+                           id="editChartColor"
+                           value="#9f2457">
+
+                    <button type="button" id="applyCustomizationBtn">
+                        Apply Changes
+                    </button>
+
+                </div>
+
+                <p id="chartSelectionMessage">
+                    Click any chart to customize its appearance.
+                </p>
+
+            </div>
+
             <div class="analytics-dashboard">
-            
+
                 <div class="analytics-header">
                     <h2><?= e($dashboard['title']) ?></h2>
                     <p><?= count($rows) ?> records analysed automatically</p>
@@ -809,69 +847,59 @@ require 'partials_header.php';
 
             <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-      
+           
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-// OPEN AND CLOSE CUSTOMIZATION PANEL
-let mainChartInstance = null;
-const customizeBtn = document.getElementById('customizeBtn');
-const customizePanel = document.getElementById('customizePanel');
-
-if (customizeBtn && customizePanel) {
-
-    customizeBtn.addEventListener('click', function () {
-
-        if (customizePanel.style.display === 'none') {
-            customizePanel.style.display = 'block';
-            customizeBtn.textContent = '✕ Close Customize';
-        } else {
-            customizePanel.style.display = 'none';
-            customizeBtn.textContent = '⚙ Customize';
-        }
-
-    });
-
-}
-const savedChartOrder = <?= json_encode(
-    $config['chart_order'] ?? []
-) ?>;
-
-const chartGrid = document.querySelector('.analytics-grid');
-
-savedChartOrder.forEach(chartId => {
-    const canvas = document.getElementById(chartId);
-
-    if (canvas && chartGrid) {
-        const section = canvas.closest('.analytics-chart');
-
-        if (section) {
-            chartGrid.appendChild(section);
-        }
-    }
-});
-    // =====================================
-    // VIZZY CHART COLOURS
-    // =====================================
-
-   const customChartColor = <?= json_encode(
-    $chartConfig['color'] ?? '#9f2457'
-) ?>;
-
-const palette = [
-    customChartColor,
-    '#ed86b0',
-    '#d9a6d5',
-    '#f0c28d',
-    '#8ecdc9',
-    '#d88da9',
-    '#b5a4e8',
-    '#a3c8dc'
-];
 
     // =====================================
-    // COMMON CHART OPTIONS
+    // GLOBAL VARIABLES
     // =====================================
+
+    let selectedChartCanvas = null;
+
+    const chartInstances = {};
+
+    const savedChartSettings = <?= json_encode(
+        (object)($config['chart_settings'] ?? []),
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+    ) ?>;
+
+    const savedChartOrder = <?= json_encode(
+        $config['chart_order'] ?? [],
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+    ) ?>;
+
+    const dashboardId = <?= json_encode((int)$dashboard['id']) ?>;
+
+    const originalConfig = <?= json_encode(
+        $config ?? [],
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+    ) ?>;
+
+    const dashboardDescription = <?= json_encode(
+        $dashboard['description'] ?? '',
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+    ) ?>;
+
+    const dashboardCategory = <?= json_encode(
+        $dashboard['template_key'] ?? 'sales'
+    ) ?>;
+
+    const chartInstancesPalette = [
+        '#9f2457',
+        '#ed86b0',
+        '#d9a6d5',
+        '#f0c28d',
+        '#8ecdc9',
+        '#d88da9',
+        '#b5a4e8',
+        '#a3c8dc'
+    ];
+
+    const defaultColor = <?= json_encode(
+        $chartConfig['color'] ?? '#9f2457'
+    ) ?>;
 
     const commonOptions = {
         responsive: true,
@@ -882,6 +910,145 @@ const palette = [
             }
         }
     };
+
+    // =====================================
+    // GET SAVED SETTINGS
+    // =====================================
+
+    function getChartSettings(chartId, defaultType) {
+
+        const setting = savedChartSettings[chartId] || {};
+
+        return {
+            type: setting.type || defaultType,
+            color: setting.color || defaultColor
+        };
+    }
+
+    // =====================================
+    // CONVERT CHART TYPE
+    // =====================================
+
+    function convertChartType(type) {
+
+        if (type === 'area') return 'line';
+        if (type === 'donut') return 'doughnut';
+
+        return type;
+    }
+
+    // =====================================
+    // GENERATE DOUGHNUT / PIE COLOURS
+    // =====================================
+
+    function getMultiChartColors(color, count) {
+
+        const colors = [];
+
+        for (let i = 0; i < count; i++) {
+
+            if (i === 0) {
+                colors.push(color);
+            } else {
+                colors.push(
+                    chartInstancesPalette[
+                        (i - 1) % chartInstancesPalette.length
+                    ]
+                );
+            }
+        }
+
+        return colors;
+    }
+
+    // =====================================
+    // APPLY CHART APPEARANCE
+    // =====================================
+
+    function applyChartAppearance(chart, type, color) {
+
+        const convertedType = convertChartType(type);
+
+        chart.config.type = convertedType;
+
+        chart.data.datasets.forEach(dataset => {
+
+            if (
+                convertedType === 'pie' ||
+                convertedType === 'doughnut'
+            ) {
+
+                dataset.backgroundColor = getMultiChartColors(
+                    color,
+                    chart.data.labels.length
+                );
+
+                dataset.borderColor = '#ffffff';
+                dataset.borderWidth = 2;
+
+            } else {
+
+                dataset.backgroundColor =
+                    type === 'area' ? color + '40' : color;
+
+                dataset.borderColor = color;
+                dataset.borderWidth = 2;
+                dataset.fill = type === 'area';
+            }
+
+        });
+
+        if (
+            convertedType === 'pie' ||
+            convertedType === 'doughnut'
+        ) {
+
+            chart.options.scales = {};
+
+            chart.options.plugins.legend.display = true;
+
+        } else {
+
+            chart.options.scales = {
+                x: {
+                    stacked: chart.canvas.id === 'regionChart'
+                },
+                y: {
+                    beginAtZero: true,
+                    stacked: chart.canvas.id === 'regionChart'
+                }
+            };
+
+            chart.options.plugins.legend.display =
+                chart.canvas.id === 'regionChart';
+        }
+
+        chart.update();
+    }
+
+    // =====================================
+    // CUSTOMIZATION PANEL
+    // =====================================
+
+    const customizeBtn = document.getElementById('customizeBtn');
+    const customizePanel = document.getElementById('customizePanel');
+
+    if (customizeBtn && customizePanel) {
+
+        customizeBtn.addEventListener('click', function () {
+
+            const isHidden =
+                customizePanel.style.display === 'none' ||
+                getComputedStyle(customizePanel).display === 'none';
+
+            customizePanel.style.display =
+                isHidden ? 'block' : 'none';
+
+            customizeBtn.textContent =
+                isHidden ? '✕ Close Customize' : '⚙ Customize';
+
+        });
+    }
 
     // =====================================
     // MAIN AUTOMATIC CHART
@@ -897,39 +1064,26 @@ const palette = [
         JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
     ) ?>;
 
-    const savedChartType = <?= json_encode(
-        $chartConfig['type'] ?? 'bar'
-    ) ?>;
+    const mainSaved = getChartSettings(
+        'mainChart',
+        <?= json_encode($chartConfig['type'] ?? 'bar') ?>
+    );
 
-    const mainChartType = [
-        'bar',
-        'line',
-        'pie',
-        'area',
-        'donut'
-    ].includes(savedChartType) ? savedChartType : 'bar';
-
-    const chartType =
-        mainChartType === 'area' ? 'line' :
-        mainChartType === 'donut' ? 'doughnut' :
-        mainChartType;
-
-    const mainChartCanvas = document.getElementById('mainChart');
-
-    console.log('Main chart labels:', mainLabels);
-    console.log('Main chart values:', mainValues);
-    console.log('Main chart type:', chartType);
+    const mainCanvas = document.getElementById('mainChart');
 
     if (
-        mainChartCanvas &&
+        mainCanvas &&
         Array.isArray(mainLabels) &&
         Array.isArray(mainValues) &&
         mainLabels.length > 0 &&
         mainValues.length > 0
     ) {
 
-        mainChartInstance = new Chart(mainChartCanvas, {
-            type: chartType,
+        const mainType = convertChartType(mainSaved.type);
+
+        chartInstances.mainChart = new Chart(mainCanvas, {
+
+            type: mainType,
 
             data: {
                 labels: mainLabels,
@@ -939,17 +1093,23 @@ const palette = [
                     data: mainValues,
 
                     backgroundColor:
-                        chartType === 'pie' || chartType === 'doughnut'
-                            ? palette
-                            : 'rgba(159,36,87,0.25)',
+                        mainType === 'pie' || mainType === 'doughnut'
+                            ? getMultiChartColors(
+                                mainSaved.color,
+                                mainLabels.length
+                            )
+                            : mainSaved.type === 'area'
+                                ? mainSaved.color + '40'
+                                : mainSaved.color,
 
-                    borderColor: customChartColor,
+                    borderColor:
+                        mainType === 'pie' || mainType === 'doughnut'
+                            ? '#ffffff'
+                            : mainSaved.color,
+
                     borderWidth: 2,
-
-                    borderRadius:
-                        chartType === 'bar' ? 5 : 0,
-
-                    fill: mainChartType === 'area',
+                    borderRadius: mainType === 'bar' ? 5 : 0,
+                    fill: mainSaved.type === 'area',
                     tension: 0.3
                 }]
             },
@@ -959,19 +1119,16 @@ const palette = [
 
                 plugins: {
                     ...commonOptions.plugins,
-
                     legend: {
                         display:
-                            chartType === 'pie' ||
-                            chartType === 'doughnut',
-
+                            mainType === 'pie' ||
+                            mainType === 'doughnut',
                         position: 'bottom'
                     }
                 },
 
                 scales:
-                    chartType === 'pie' ||
-                    chartType === 'doughnut'
+                    mainType === 'pie' || mainType === 'doughnut'
                         ? {}
                         : {
                             y: {
@@ -980,15 +1137,7 @@ const palette = [
                         }
             }
         });
-
-    } else {
-        console.warn(
-            'Main chart skipped: Canvas or chart data is empty.',
-            mainLabels,
-            mainValues
-        );
     }
-
 
     // =====================================
     // QUANTITY BY PRODUCT
@@ -996,33 +1145,73 @@ const palette = [
 
     <?php if ($productQuantity): ?>
 
+    const quantitySaved = getChartSettings('quantityChart', 'bar');
+
     const quantityCanvas =
         document.getElementById('quantityChart');
 
     if (quantityCanvas) {
 
-        new Chart(quantityCanvas, {
-            type: 'bar',
+        const quantityLabels = <?= json_encode($productQuantityLabels) ?>;
+        const quantityValues = <?= json_encode($productQuantityValues) ?>;
+
+        const quantityType = convertChartType(quantitySaved.type);
+
+        chartInstances.quantityChart = new Chart(quantityCanvas, {
+
+            type: quantityType,
 
             data: {
-                labels: <?= json_encode($productQuantityLabels) ?>,
+                labels: quantityLabels,
 
                 datasets: [{
                     label: 'Quantity Sold',
+                    data: quantityValues,
 
-                    data: <?= json_encode($productQuantityValues) ?>,
+                    backgroundColor:
+                        quantityType === 'pie' || quantityType === 'doughnut'
+                            ? getMultiChartColors(
+                                quantitySaved.color,
+                                quantityLabels.length
+                            )
+                            : quantitySaved.type === 'area'
+                                ? quantitySaved.color + '40'
+                                : quantitySaved.color,
 
-                    backgroundColor: customChartColor,
+                    borderColor:
+                        quantityType === 'pie' || quantityType === 'doughnut'
+                            ? '#ffffff'
+                            : quantitySaved.color,
+
+                    borderWidth: 2,
                     borderRadius: 5,
+                    fill: quantitySaved.type === 'area',
+                    tension: 0.3
                 }]
             },
 
-            options: commonOptions
+            options: {
+                ...commonOptions,
+
+                plugins: {
+                    ...commonOptions.plugins,
+                    legend: {
+                        display:
+                            quantityType === 'pie' ||
+                            quantityType === 'doughnut',
+                        position: 'bottom'
+                    }
+                },
+
+                scales:
+                    quantityType === 'pie' || quantityType === 'doughnut'
+                        ? {}
+                        : { y: { beginAtZero: true } }
+            }
         });
     }
 
     <?php endif; ?>
-
 
     // =====================================
     // SALES OVER TIME
@@ -1030,211 +1219,489 @@ const palette = [
 
     <?php if ($dateSales): ?>
 
-    const dateCanvas =
-        document.getElementById('dateChart');
+    const dateSaved = getChartSettings('dateChart', 'line');
+
+    const dateCanvas = document.getElementById('dateChart');
 
     if (dateCanvas) {
 
-        new Chart(dateCanvas, {
-            type: 'line',
+        const dateLabels = <?= json_encode($dateLabels) ?>;
+        const dateValues = <?= json_encode($dateValues) ?>;
+
+        const dateType = convertChartType(dateSaved.type);
+
+        chartInstances.dateChart = new Chart(dateCanvas, {
+
+            type: dateType,
 
             data: {
-                labels: <?= json_encode($dateLabels) ?>,
+                labels: dateLabels,
 
                 datasets: [{
                     label: 'Total Sales',
+                    data: dateValues,
 
-                    data: <?= json_encode($dateValues) ?>,
+                    borderColor: dateSaved.color,
 
-                    borderColor: '#9f2457',
-                    backgroundColor: 'rgba(159,36,87,.15)',
+                    backgroundColor:
+                        dateType === 'pie' || dateType === 'doughnut'
+                            ? getMultiChartColors(
+                                dateSaved.color,
+                                dateLabels.length
+                            )
+                            : dateSaved.type === 'area'
+                                ? dateSaved.color + '40'
+                                : dateSaved.color,
 
-                    fill: true,
+                    borderWidth: 2,
+                    fill: dateSaved.type === 'area',
                     tension: 0.3
                 }]
             },
 
-            options: commonOptions
+            options: {
+                ...commonOptions,
+
+                plugins: {
+                    ...commonOptions.plugins,
+                    legend: {
+                        display:
+                            dateType === 'pie' ||
+                            dateType === 'doughnut',
+                        position: 'bottom'
+                    }
+                },
+
+                scales:
+                    dateType === 'pie' || dateType === 'doughnut'
+                        ? {}
+                        : { y: { beginAtZero: true } }
+            }
         });
     }
 
     <?php endif; ?>
 
-
     // =====================================
-// SALES BY PRODUCT
-// =====================================
+    // SALES BY PRODUCT
+    // =====================================
 
-<?php if ($productSales): ?>
+    <?php if ($productSales): ?>
 
-const productCanvas =
-    document.getElementById('productChart');
+    const productSaved = getChartSettings('productChart', 'bar');
 
-if (productCanvas) {
+    const productCanvas =
+        document.getElementById('productChart');
 
-    new Chart(productCanvas, {
-        type: 'bar',
+    if (productCanvas) {
 
-        data: {
-            labels: <?= json_encode($productSalesLabels) ?>,
+        const productLabels = <?= json_encode($productSalesLabels) ?>;
+        const productValues = <?= json_encode($productSalesValues) ?>;
 
-            datasets: [{
-                label: 'Total Sales',
+        const productType = convertChartType(productSaved.type);
 
-                data: <?= json_encode($productSalesValues) ?>,
+        chartInstances.productChart = new Chart(productCanvas, {
 
-                backgroundColor: '#ed86b0',
-                borderColor: customChartColor,
-                borderWidth: 1,
-                borderRadius: 5,
-                barThickness: 45
-            }]
-        },
+            type: productType,
 
-        options: {
-            ...commonOptions,
+            data: {
+                labels: productLabels,
 
-            indexAxis: 'x',
+                datasets: [{
+                    label: 'Total Sales',
+                    data: productValues,
 
-            scales: {
-                x: {
-                    beginAtZero: true
+                    backgroundColor:
+                        productType === 'pie' || productType === 'doughnut'
+                            ? getMultiChartColors(
+                                productSaved.color,
+                                productLabels.length
+                            )
+                            : productSaved.type === 'area'
+                                ? productSaved.color + '40'
+                                : productSaved.color,
+
+                    borderColor:
+                        productType === 'pie' || productType === 'doughnut'
+                            ? '#ffffff'
+                            : productSaved.color,
+
+                    borderWidth: 2,
+                    borderRadius: 5,
+                    barThickness: 45,
+                    fill: productSaved.type === 'area',
+                    tension: 0.3
+                }]
+            },
+
+            options: {
+                ...commonOptions,
+
+                indexAxis: 'x',
+
+                plugins: {
+                    ...commonOptions.plugins,
+                    legend: {
+                        display:
+                            productType === 'pie' ||
+                            productType === 'doughnut',
+                        position: 'bottom'
+                    }
                 },
 
-                y: {
-                    beginAtZero: true
-                }
+                scales:
+                    productType === 'pie' || productType === 'doughnut'
+                        ? {}
+                        : {
+                            x: { beginAtZero: true },
+                            y: { beginAtZero: true }
+                        }
             }
-        }
-    });
-}
+        });
+    }
 
-<?php endif; ?>
+    <?php endif; ?>
+
     // =====================================
     // SALES BY REGION AND CATEGORY
     // =====================================
 
     <?php if ($regionData): ?>
 
+    const regionSaved = getChartSettings('regionChart', 'bar');
+
     const regionCanvas =
         document.getElementById('regionChart');
 
     if (regionCanvas) {
 
-        new Chart(regionCanvas, {
-            type: 'bar',
+        const regionLabels = <?= json_encode($regionLabels) ?>;
+
+        const regionType = convertChartType(regionSaved.type);
+
+        const regionDatasets = <?= json_encode(array_map(
+            function ($dataset) {
+                return [
+                    'label' => $dataset['label'],
+                    'data' => $dataset['data']
+                ];
+            },
+            $regionDatasets
+        )) ?>;
+
+        regionDatasets.forEach((dataset, index) => {
+
+            if (
+                regionType === 'pie' ||
+                regionType === 'doughnut'
+            ) {
+
+                dataset.backgroundColor = getMultiChartColors(
+                    regionSaved.color,
+                    regionLabels.length
+                );
+
+                dataset.borderColor = '#ffffff';
+                dataset.borderWidth = 2;
+
+            } else {
+
+                dataset.backgroundColor =
+                    chartInstancesPalette[
+                        index % chartInstancesPalette.length
+                    ];
+
+                dataset.borderColor = dataset.backgroundColor;
+            }
+        });
+
+        chartInstances.regionChart = new Chart(regionCanvas, {
+
+            type: regionType,
 
             data: {
-                labels: <?= json_encode($regionLabels) ?>,
-
-                datasets: <?= json_encode(array_map(
-                    function ($dataset, $index) {
-
-                        $colors = [
-                            '#9f2457',
-                            '#ed86b0',
-                            '#d9a6d5',
-                            '#f0c28d',
-                            '#8ecdc9',
-                            '#d88da9',
-                            '#b5a4e8',
-                            '#a3c8dc'
-                        ];
-
-                        return [
-                            'label' => $dataset['label'],
-
-                            'data' => $dataset['data'],
-
-                            'backgroundColor' =>
-                                $colors[$index % count($colors)]
-                        ];
-                    },
-
-                    $regionDatasets,
-                    array_keys($regionDatasets)
-                )) ?>
+                labels: regionLabels,
+                datasets: regionDatasets
             },
 
             options: {
                 ...commonOptions,
 
-                scales: {
-                    x: {
-                        stacked: true
-                    },
-
-                    y: {
-                        stacked: true,
-                        beginAtZero: true
+                plugins: {
+                    ...commonOptions.plugins,
+                    legend: {
+                        display: true,
+                        position: 'bottom'
                     }
-                }
+                },
+
+                scales:
+                    regionType === 'pie' || regionType === 'doughnut'
+                        ? {}
+                        : {
+                            x: { stacked: true },
+                            y: {
+                                stacked: true,
+                                beginAtZero: true
+                            }
+                        }
             }
         });
     }
 
     <?php endif; ?>
 
+    // =====================================
+    // RESTORE SAVED CHART ORDER
+    // =====================================
+
+    const chartGrid = document.querySelector('.analytics-grid');
+
+    if (chartGrid && Array.isArray(savedChartOrder)) {
+
+        savedChartOrder.forEach(chartId => {
+
+            const canvas = document.getElementById(chartId);
+
+            if (canvas) {
+
+                const section = canvas.closest('.analytics-chart');
+
+                if (section) {
+                    chartGrid.appendChild(section);
+                }
+            }
+        });
+    }
 
     // =====================================
-    // INITIALIZATION COMPLETE
+    // SELECT CHART
     // =====================================
-    // APPLY DASHBOARD CUSTOMIZATION
 
-const applyBtn = document.getElementById('applyCustomizationBtn');
+    document.querySelectorAll('.analytics-chart canvas')
+        .forEach(canvas => {
 
-if (applyBtn) {
-    applyBtn.addEventListener('click', function () {
+            canvas.addEventListener('click', function () {
 
-        const newTitle = document.getElementById('editDashboardTitle').value;
-        const newType = document.getElementById('editChartType').value;
-        const newColor = document.getElementById('editChartColor').value;
+                const chart = Chart.getChart(this);
 
-        // Update dashboard title
-        document.querySelectorAll('.dash-topline h1, .analytics-header h2')
-            .forEach(element => {
-                element.textContent = newTitle;
+                if (!chart) return;
+
+                selectedChartCanvas = this;
+
+                document.querySelectorAll('.analytics-chart')
+                    .forEach(section => {
+                        section.style.outline = 'none';
+                    });
+
+                const section = this.closest('.analytics-chart');
+
+                section.style.outline = '2px solid #9f2457';
+                section.style.borderRadius = '12px';
+
+                const chartOptions =
+                    document.getElementById('chartOptions');
+
+                if (chartOptions) {
+                    chartOptions.style.display = 'block';
+                }
+
+                const selectedName =
+                    document.getElementById('selectedChartName');
+
+                if (selectedName) {
+                    selectedName.textContent =
+                        section.querySelector('h3')?.textContent ||
+                        'Selected Chart';
+                }
+
+                const selectionMessage =
+                    document.getElementById('chartSelectionMessage');
+
+                if (selectionMessage) {
+                    selectionMessage.style.display = 'none';
+                }
+
+                const setting = savedChartSettings[this.id] || {};
+
+                const currentType =
+                    setting.type ||
+                    (chart.config.type === 'doughnut'
+                        ? 'donut'
+                        : chart.config.type);
+
+                document.getElementById('editChartType').value =
+                    currentType;
+
+                const currentColor =
+                    setting.color ||
+                    chart.data.datasets[0].borderColor ||
+                    defaultColor;
+
+                if (/^#[0-9a-f]{6}$/i.test(currentColor)) {
+                    document.getElementById('editChartColor').value =
+                        currentColor;
+                }
+
             });
+        });
 
-        // Update chart title
-        const chartHeading = document.querySelector('#mainChart')
-            .closest('.analytics-chart')
-            .querySelector('h3');
+    // =====================================
+    // APPLY CUSTOMIZATION
+    // =====================================
 
-        chartHeading.textContent = newTitle + ' - Sales Chart';
+    const applyBtn =
+        document.getElementById('applyCustomizationBtn');
 
-        // Update chart type and colour
-        if (mainChartInstance) {
+    if (applyBtn) {
 
-            const chartType =
-                newType === 'area' ? 'line' :
-                newType === 'donut' ? 'doughnut' :
-                newType;
+        applyBtn.addEventListener('click', function (event) {
 
-            mainChartInstance.config.type = chartType;
+            event.preventDefault();
 
-            mainChartInstance.data.datasets[0].backgroundColor =
-                (chartType === 'pie' || chartType === 'doughnut')
-                    ? [newColor, '#ed86b0', '#d9a6d5', '#f0c28d']
-                    : newColor;
+            const titleInput =
+                document.getElementById('editDashboardTitle');
 
-            mainChartInstance.data.datasets[0].borderColor = newColor;
+            const newTitle = titleInput.value.trim();
 
-            mainChartInstance.data.datasets[0].fill = newType === 'area';
+            if (newTitle !== '') {
 
-            mainChartInstance.update();
-        }
+                document.querySelectorAll(
+                    '.dash-topline h1, .analytics-header h2'
+                ).forEach(element => {
+                    element.textContent = newTitle;
+                });
+            }
 
-        alert('Dashboard customization applied!');
-    });
-}
+            if (!selectedChartCanvas) {
+                alert('Please select a chart first.');
+                return;
+            }
+
+            const chart = Chart.getChart(selectedChartCanvas);
+
+            if (!chart) {
+                alert('Selected chart could not be found.');
+                return;
+            }
+
+            const newType =
+                document.getElementById('editChartType').value;
+
+            const newColor =
+                document.getElementById('editChartColor').value;
+
+            // Save selected chart settings in memory.
+            savedChartSettings[selectedChartCanvas.id] = {
+                type: newType,
+                color: newColor
+            };
+
+            // Apply the selected chart settings.
+            applyChartAppearance(chart, newType, newColor);
+
+            alert('Selected chart updated successfully!');
+        });
+    }
+
+    // =====================================
+    // SAVE DASHBOARD CHANGES
+    // =====================================
+
+    const saveChangesBtn =
+        document.getElementById('saveChangesBtn');
+
+    if (saveChangesBtn) {
+
+        saveChangesBtn.addEventListener('click', async function () {
+
+            const title =
+                document.getElementById('editDashboardTitle').value.trim();
+
+            if (!title) {
+                alert('Please enter a dashboard title.');
+                return;
+            }
+
+            const chartOrder = Array.from(
+                document.querySelectorAll(
+                    '.analytics-grid .analytics-chart'
+                )
+            ).map(section => {
+
+                const canvas = section.querySelector('canvas');
+
+                return canvas ? canvas.id : null;
+
+            }).filter(Boolean);
+
+            const payload = {
+
+                dashboard_id: dashboardId,
+
+                title: title,
+
+                description: dashboardDescription,
+
+                category: dashboardCategory,
+
+                config: {
+                    ...originalConfig,
+                    chart_settings: savedChartSettings,
+                    chart_order: chartOrder
+                }
+            };
+
+            saveChangesBtn.disabled = true;
+            saveChangesBtn.textContent = 'Saving...';
+
+            try {
+
+                const response = await fetch('save_dashboard.php', {
+
+                    method: 'POST',
+
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify(payload)
+
+                });
+
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    throw new Error(
+                        result.message || 'Unable to save dashboard.'
+                    );
+                }
+
+                alert('Dashboard changes saved successfully!');
+
+            } catch (error) {
+
+                console.error('Save error:', error);
+
+                alert('Save failed: ' + error.message);
+
+            } finally {
+
+                saveChangesBtn.disabled = false;
+                saveChangesBtn.textContent = 'Save Changes';
+
+            }
+        });
+    }
+
     console.log('VIZZY chart initialization completed.');
 
 });
 </script>
 
-<?php endif; ?>
 
+
+        <?php endif; ?>
 
     </main>
 </div>

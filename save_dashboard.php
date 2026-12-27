@@ -19,6 +19,7 @@ try {
 
     $title = trim($input['title'] ?? '');
     $description = trim($input['description'] ?? '');
+
     $dashboardId = filter_var(
         $input['dashboard_id'] ?? null,
         FILTER_VALIDATE_INT
@@ -28,8 +29,8 @@ try {
         throw new Exception('Please enter a dashboard name.');
     }
 
-    // Get existing dashboard configuration when updating.
     if ($dashboardId) {
+
         $stmt = $pdo->prepare("
             SELECT *
             FROM dashboards
@@ -38,6 +39,7 @@ try {
               AND deleted_at IS NULL
             LIMIT 1
         ");
+
         $stmt->execute([$dashboardId, $user['id']]);
         $existing = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -68,6 +70,7 @@ try {
         $category = $input['category'] ?? $existing['template_key'];
 
     } else {
+
         $configData = $input['config'] ?? [];
 
         if (!is_array($configData)) {
@@ -86,13 +89,13 @@ try {
         throw new Exception('Please select a valid dataset.');
     }
 
-    // Confirm dataset ownership.
     $check = $pdo->prepare("
         SELECT id
         FROM datasets
         WHERE id = ? AND user_id = ?
         LIMIT 1
     ");
+
     $check->execute([$datasetId, $user['id']]);
 
     if (!$check->fetch()) {
@@ -112,7 +115,6 @@ try {
 
     if ($dashboardId) {
 
-        // UPDATE EXISTING DASHBOARD
         $stmt = $pdo->prepare("
             UPDATE dashboards
             SET title = ?,
@@ -141,7 +143,6 @@ try {
 
     } else {
 
-        // CREATE NEW DASHBOARD
         $stmt = $pdo->prepare("
             INSERT INTO dashboards
             (
@@ -173,6 +174,7 @@ try {
     }
 
 } catch (Exception $e) {
+
     http_response_code(400);
 
     echo json_encode([

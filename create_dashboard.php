@@ -1,7 +1,123 @@
+
 <?php
 require_once __DIR__ . '/config.php';
 
 $user = require_login($pdo);
+
+$datasetDeleteMessage = '';
+$datasetDeleteError = '';
+
+/*
+|--------------------------------------------------------------------------
+| HANDLE DATASET DELETE
+|--------------------------------------------------------------------------
+*/
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_dataset_id'])) {
+    try {
+        verify_csrf();
+
+        $deleteId = filter_input(
+            INPUT_POST,
+            'delete_dataset_id',
+            FILTER_VALIDATE_INT
+        );
+
+        if (!$deleteId) {
+            throw new RuntimeException('Invalid dataset selected.');
+        }
+
+        // Check dataset ownership.
+        $stmt = $pdo->prepare("
+            SELECT *
+            FROM datasets
+            WHERE id = ? AND user_id = ?
+            LIMIT 1
+        ");
+        $stmt->execute([$deleteId, $user['id']]);
+        $datasetToDelete = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$datasetToDelete) {
+            throw new RuntimeException('Dataset not found.');
+        }
+
+        // Check whether the dataset is linked to a dashboard.
+        $stmt = $pdo->prepare("
+            SELECT dashboard_config
+            FROM dashboards
+            WHERE user_id = ?
+              AND deleted_at IS NULL
+        ");
+        $stmt->execute([$user['id']]);
+
+        $usedByDashboard = !empty($datasetToDelete['dashboard_id']);
+
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $configJson) {
+            $config = json_decode($configJson ?? '', true);
+
+            if (
+                is_array($config) &&
+                isset($config['dataset_id']) &&
+                (int) $config['dataset_id'] === $deleteId
+            ) {
+                $usedByDashboard = true;
+                break;
+            }
+        }
+
+        if ($usedByDashboard) {
+            throw new RuntimeException(
+                'This dataset is being used by a dashboard. Remove or update that dashboard first.'
+            );
+        }
+
+        // Check dependent datasets.
+        $stmt = $pdo->prepare("
+            SELECT COUNT(*)
+            FROM datasets
+            WHERE parent_dataset_id = ?
+        ");
+        $stmt->execute([$deleteId]);
+
+        if ((int) $stmt->fetchColumn() > 0) {
+            throw new RuntimeException(
+                'This dataset is linked to another dataset and cannot be deleted yet.'
+            );
+        }
+
+        // Delete database record.
+        $stmt = $pdo->prepare("
+            DELETE FROM datasets
+            WHERE id = ? AND user_id = ?
+        ");
+        $stmt->execute([$deleteId, $user['id']]);
+
+        // Delete physical file if it is inside uploads/datasets.
+        $uploadDirectory = realpath(__DIR__ . '/uploads/datasets');
+
+        if ($uploadDirectory && !empty($datasetToDelete['file_path'])) {
+            $filePath = realpath(
+                __DIR__ . '/' . $datasetToDelete['file_path']
+            );
+
+            if (
+                $filePath &&
+                is_file($filePath) &&
+                strpos(
+                    $filePath,
+                    $uploadDirectory . DIRECTORY_SEPARATOR
+                ) === 0
+            ) {
+                unlink($filePath);
+            }
+        }
+
+        $datasetDeleteMessage = 'Dataset deleted successfully!';
+
+    } catch (Throwable $e) {
+        $datasetDeleteError = $e->getMessage();
+    }
+}
 
 // LOAD THE LOGGED-IN USER'S CSV AND EXCEL DATASETS
 $stmt = $pdo->prepare("
@@ -23,6 +139,7 @@ $stmt = $pdo->prepare("
 ");
 $stmt->execute([$user['id']]);
 $availableDatasets = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
 
 // Read the actual CSV contents for the live preview.
 $datasetPreviewData = [];
@@ -340,15 +457,49 @@ $currentUserInitial = strtoupper(substr($currentUserName, 0, 1));
                                     $isFirst = $firstSelectable;
                                     $firstSelectable = false;
                                 ?>
-                                <label class="dataset-option <?= $isFirst ? 'selected' : '' ?>" data-format="<?= e($format) ?>">
-                                    <input type="radio" name="selectedDataset" value="<?= (int) $dataset['id'] ?>" <?= $isFirst ? 'checked' : '' ?>>
-                                    <span class="dataset-symbol"><?= $format === 'csv' ? '▤' : '▦' ?></span>
-                                    <span class="dataset-copy">
-                                        <strong><?= e($dataset['display_name'] ?: 'Untitled Dataset') ?></strong>
-                                        <small><?= (int) ($dataset['row_count'] ?? 0) ?> rows · <?= strtoupper($format === 'csv' ? 'CSV' : ($extension ?: 'EXCEL')) ?></small>
-                                    </span>
-                                    <span class="radio-mark"></span>
-                                </label>
+                                
+<div class="dataset-option <?= $isFirst ? 'selected' : '' ?>" data-format="<?= e($format) ?>">
+
+    <label class="dataset-select-area">
+        <input
+            type="radio"
+            name="selectedDataset"
+            value="<?= (int) $dataset['id'] ?>"
+            <?= $isFirst ? 'checked' : '' ?>
+        >
+
+        <span class="dataset-symbol">
+            <?= $format === 'csv' ? '▤' : '▦' ?>
+        </span>
+
+        <span class="dataset-copy">
+            <strong><?= e($dataset['display_name'] ?: 'Untitled Dataset') ?></strong>
+            <small>
+                <?= (int) ($dataset['row_count'] ?? 0) ?> rows ·
+                <?= strtoupper($format === 'csv' ? 'CSV' : ($extension ?: 'EXCEL')) ?>
+            </small>
+        </span>
+
+        <span class="radio-mark"></span>
+    </label>
+
+    <form method="POST"
+          action="create_dashboard.php"
+          onsubmit="return confirm('Are you sure you want to delete this dataset?');">
+
+        <input type="hidden" name="csrf_token"
+               value="<?= e(csrf_token()) ?>">
+
+        <input type="hidden" name="delete_dataset_id"
+               value="<?= (int) $dataset['id'] ?>">
+
+        <button type="submit" class="delete-builder-dataset">
+            Delete
+        </button>
+    </form>
+
+</div>
+
                             <?php endforeach; ?>
                             <?php if ($firstSelectable): ?>
                                 <div class="empty-dataset-message"><strong>No supported dataset found.</strong><small>Upload a CSV or Excel file first.</small><a href="data_upload.php">Upload Dataset →</a></div>
@@ -463,112 +614,12 @@ $currentUserInitial = strtoupper(substr($currentUserName, 0, 1));
     </p>
 
 </div>
-                          <div class="chart-panel" id="mainChartPanel">                            <div class="chart-panel-heading">
-                                <div><span class="chart-overline">PERFORMANCE OVERVIEW</span><h4 id="selectedChartLabel">Monthly Sales Performance</h4></div>
-                                <span class="chart-period">Last 6 months⌄</span>
-                            </div>
-                            <div id="chartPreview"></div>
-                        </div>
-                    </div>
 
-                    <!-- DASHBOARD LAYOUT EDITOR -->
-                    <div class="layout-editor-panel" style="margin:18px 0;padding:20px;background:#fff;border:1px solid #ead9e1;border-radius:16px;">
-                        <div style="margin-bottom:16px;">
-                            <span class="step-label">STEP 06</span>
-                            <h3 style="margin:5px 0;color:#76183f;">Dashboard Layout Editor</h3>
-                            <p style="margin:0;color:#8a7881;font-size:13px;">
-                                Arrange and manage the components in your dashboard preview.
-                            </p>
-                        </div>
 
-                        <div id="layoutEditorList" style="display:grid;gap:12px;">
-
-                            <div class="layout-editor-item" data-layout-item="previewKpis"
-                                style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px;border:1px solid #ead9e1;border-radius:10px;">
-                                <div>
-                                    <strong style="color:#705565;">▦ KPI Cards</strong>
-                                    <small style="display:block;color:#8a7881;">Your business performance metrics</small>
-                                </div>
-                                <div style="display:flex;align-items:center;gap:8px;">
-                                    <button type="button" data-layout-move="up" data-target="previewKpis">↑</button>
-                                    <button type="button" data-layout-move="down" data-target="previewKpis">↓</button>
-                                    <label style="font-size:12px;">
-                                        <input type="checkbox" data-layout-toggle="previewKpis" checked> Show
-                                    </label>
-                                </div>
-                            </div>
-
-                            <div class="layout-editor-item" data-layout-item="mainChartPanel"
-                                style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px;border:1px solid #ead9e1;border-radius:10px;">
-                                <div>
-                                    <strong style="color:#705565;">▥ Main Chart</strong>
-                                    <small style="display:block;color:#8a7881;">Main dashboard visualisation</small>
-                                </div>
-                                <div style="display:flex;align-items:center;gap:8px;">
-                                    <button type="button" data-layout-move="up" data-target="mainChartPanel">↑</button>
-                                    <button type="button" data-layout-move="down" data-target="mainChartPanel">↓</button>
-                                    <label style="font-size:12px;">
-                                        <input type="checkbox" data-layout-toggle="mainChartPanel" checked> Show
-                                    </label>
-                                </div>
-                            </div>
-
-                        </div>
-
-                        <p id="layoutEditorMessage" style="margin:12px 0 0;color:#8a7881;font-size:12px;">
-                            Use the arrows to change component order.
-                        </p>
-                    </div>
-                    <!-- END DASHBOARD LAYOUT EDITOR -->
-
-                    <div class="customise-panel">
-                        <div class="subsection-heading">
-                            <span class="step-label">STEP 04</span>
-                            <h3>Chart Generation</h3>
-                            <p>Choose how your data should be visualised.</p>
-                        </div>
-
-                        <div class="chart-type-grid">
-                            <label class="chart-type-option active"><input type="radio" name="chartType" value="bar" checked><span class="chart-type-icon">▥</span><strong>Bar</strong></label>
-                            <label class="chart-type-option"><input type="radio" name="chartType" value="line"><span class="chart-type-icon">⌁</span><strong>Line</strong></label>
-                            <label class="chart-type-option"><input type="radio" name="chartType" value="pie"><span class="chart-type-icon">◔</span><strong>Pie</strong></label>
-                            <label class="chart-type-option"><input type="radio" name="chartType" value="area"><span class="chart-type-icon">▱</span><strong>Area</strong></label>
-                        </div>
-
-                        <div class="section-divider"></div>
-
-                        <div class="subsection-heading">
-                            <span class="step-label">STEP 05</span>
-                            <h3>Chart Customisation</h3>
-                            <p>Personalise the title and chart colour.</p>
-                        </div>
-
-                        <div class="customise-fields">
-                            <div class="form-group">
-                                <label for="chartTitleInput">Chart Title</label>
-                                <input type="text" id="chartTitleInput" value="Monthly Sales Performance" placeholder="Enter chart title">
-                            </div>
-                            <div class="form-group colour-field">
-                                <label for="chartColourInput">Main Chart Colour</label>
-                                <div class="colour-control"><input type="color" id="chartColourInput" value="#9f2457"><span id="colourHex">#9F2457</span></div>
-                            </div>
-                        </div>
-
-                        <div class="section-divider"></div>
-                        <div class="subsection-heading">
-                            <span class="step-label">ADVANCED CHART TOOLS</span>
-                            <h3>Build More Charts</h3>
-                            <p>Add extra charts and choose the columns, chart style, sorting and category filter.</p>
-                        </div>
-                        <button type="button" class="btn-primary" id="addChartButton">+ Add Another Chart</button>
-                        <div id="additionalCharts" style="display:grid;gap:16px;margin-top:16px;"></div>
-                    </div>
-                </section>
-            </div>
 
             <section class="builder-bottom">
                 <div class="bottom-copy">
-                    <span class="step-label">STEP 06 · FINALISE</span>
+                    <span class="step-label"> FINALISE</span>
                     <h3>Ready to build your dashboard?</h3>
                     <p>Review your selections and continue when you're happy with the preview.</p>
                 </div>
