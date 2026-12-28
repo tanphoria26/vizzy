@@ -300,6 +300,13 @@ $currentPage = basename($_SERVER['PHP_SELF']);
             My Dashboards
         </a>
 
+        <a href="create_dashboard.php"
+           class="analytics-nav-link <?= $currentPage === 'create_dashboard.php' ? 'active' : '' ?>">
+            <span class="analytics-nav-icon">▦</span>
+            Create Dashboard
+        </a>
+
+
         <a href="analytics.php"
            class="analytics-nav-link <?= $currentPage === 'analytics.php' ? 'active' : '' ?>">
             <span class="analytics-nav-icon">▥</span>
@@ -316,6 +323,12 @@ $currentPage = basename($_SERVER['PHP_SELF']);
            class="analytics-nav-link <?= $currentPage === 'data_upload.php' ? 'active' : '' ?>">
             <span class="analytics-nav-icon">⇧</span>
             Upload Dataset
+        </a>
+
+        <a href="data_preparation.php"
+           class="analytics-nav-link <?= $currentPage === 'data_preparation.php' ? 'active' : '' ?>">
+            <span class="analytics-nav-icon">▦</span>
+            Data Preparation
         </a>
 
         <a href="analytics_download.php"
