@@ -1,3 +1,4 @@
+
 <?php
 require_once 'config.php';
 
@@ -56,34 +57,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $fileSize = filesize($newFilePath);
 
                         $stmt = $pdo->prepare("
-                       INSERT INTO datasets (
-                     user_id,
-                     file_name,
-                     dataset_name,
-                     original_filename,
-                     stored_filename,
-                     file_path,
-                     file_type,
-                     file_size,
-                     row_count,
-                     column_count,
-                     parent_dataset_id
-                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            INSERT INTO datasets (
+                                user_id,
+                                file_name,
+                                dataset_name,
+                                original_filename,
+                                stored_filename,
+                                file_path,
+                                file_type,
+                                file_size,
+                                row_count,
+                                column_count,
+                                parent_dataset_id
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ");
 
-                       $stmt->execute([
-    $user['id'],
-    $copyName,
-    $copyName,
-    $dataset['original_filename'],
-    $newStoredFilename,
-    'uploads/datasets/' . $newStoredFilename,
-    'csv',
-    $fileSize,
-    $dataset['row_count'],
-    $dataset['column_count'],
-    $dataset['parent_dataset_id'] ?? $dataset['id']
-]);
+                        $stmt->execute([
+                            $user['id'],
+                            $copyName,
+                            $copyName,
+                            $dataset['original_filename'],
+                            $newStoredFilename,
+                            'uploads/datasets/' . $newStoredFilename,
+                            'csv',
+                            $fileSize,
+                            $dataset['row_count'],
+                            $dataset['column_count'],
+                            $dataset['parent_dataset_id'] ?? $dataset['id']
+                        ]);
 
                         header('Location: data_preparation.php?copied=1');
                         exit;
@@ -416,9 +417,9 @@ require 'data_management_header.php';
 
 <style>
 .prep-page {
-    max-width: 1100px;
+    max-width: 1150px;
     margin: 30px auto;
-    padding: 0 15px;
+    padding: 0 18px 35px;
 }
 
 .prep-heading {
@@ -429,6 +430,12 @@ require 'data_management_header.php';
     font-size: 30px;
     margin: 8px 0;
     color: #35212c;
+    font-weight: 800;
+}
+
+.prep-heading .muted {
+    color: #8a7180;
+    line-height: 1.7;
 }
 
 .prep-card {
@@ -464,28 +471,37 @@ require 'data_management_header.php';
 .prep-table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 650px;
+    min-width: 750px;
 }
 
 .prep-table th,
 .prep-table td {
-    padding: 14px;
+    padding: 16px 14px;
     text-align: left;
     border-bottom: 1px solid #f0dce6;
     font-size: 14px;
+    vertical-align: middle;
 }
 
 .prep-table th {
     background: #fff0f6;
     color: #9f2457;
     font-weight: 700;
+    white-space: nowrap;
+}
+
+.prep-table tbody tr:hover {
+    background: #fffafd;
 }
 
 .prep-table td strong {
     color: #35212c;
+    overflow-wrap: anywhere;
 }
 
 .prep-table td small {
+    display: inline-block;
+    margin-top: 5px;
     color: #8a7180;
 }
 
@@ -493,7 +509,7 @@ require 'data_management_header.php';
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 10px 16px;
+    padding: 10px 15px;
     border: none;
     border-radius: 9px;
     background: #9f2457;
@@ -503,16 +519,19 @@ require 'data_management_header.php';
     cursor: pointer;
     font-size: 13px;
     transition: .2s ease;
+    white-space: nowrap;
 }
 
 .prep-btn:hover {
     background: #76183f;
     transform: translateY(-1px);
+    color: white;
 }
 
 .prep-btn.secondary {
     background: #fff0f6;
     color: #9f2457;
+    border: 1px solid #f0dce6;
 }
 
 .prep-btn.secondary:hover {
@@ -562,6 +581,7 @@ require 'data_management_header.php';
     border-radius: 9px;
     font: inherit;
     outline: none;
+    min-width: 0;
 }
 
 .prep-form input:focus,
@@ -581,6 +601,52 @@ require 'data_management_header.php';
     text-align: center;
     padding: 35px;
     color: #8a7180;
+}
+
+.dataset-type {
+    display: inline-flex;
+    padding: 5px 10px;
+    border-radius: 20px;
+    background: #fff0f6;
+    color: #9f2457;
+    font-size: 11px;
+    font-weight: 700;
+    margin-top: 6px;
+}
+
+.dataset-format {
+    display: inline-flex;
+    padding: 5px 10px;
+    background: #fff8fb;
+    color: #76183f;
+    border: 1px solid #f0dce6;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.dataset-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.dataset-manage {
+    margin-top: 12px;
+}
+
+.dataset-manage details {
+    border-top: 1px solid #f0dce6;
+    padding-top: 12px;
+    margin-top: 12px;
+}
+
+.dataset-manage summary {
+    cursor: pointer;
+    color: #9f2457;
+    font-size: 13px;
+    font-weight: 700;
 }
 
 .column-list {
@@ -603,6 +669,7 @@ require 'data_management_header.php';
 
 .column-item strong {
     color: #35212c;
+    overflow-wrap: anywhere;
 }
 
 .column-item small {
@@ -633,6 +700,36 @@ require 'data_management_header.php';
     min-width: 200px;
 }
 
+.prep-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 17px;
+    border-radius: 13px;
+    background: #fff8fb;
+    border: 1px solid #f0dce6;
+}
+
+.prep-info-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: #fff0f6;
+    color: #9f2457;
+    font-weight: 800;
+}
+
+.prep-info p {
+    margin: 0;
+    color: #8a7180;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
 @media (max-width: 650px) {
     .prep-card {
         padding: 18px;
@@ -645,6 +742,10 @@ require 'data_management_header.php';
     .column-item {
         align-items: flex-start;
     }
+
+    .column-actions {
+        width: 100%;
+    }
 }
 </style>
 
@@ -654,7 +755,8 @@ require 'data_management_header.php';
         <p class="eyebrow">DATA MANAGEMENT</p>
         <h1>Data Preparation</h1>
         <p class="muted">
-            Create editable copies and manage your datasets.
+            Organise, manage and prepare your uploaded datasets before
+            performing data cleaning and business analytics.
         </p>
     </div>
 
@@ -672,16 +774,26 @@ require 'data_management_header.php';
 
     <div class="prep-card">
         <h2>About Data Preparation</h2>
-        <p class="prep-description">
-            Create an editable copy of your original dataset before
-            making changes. Your original file will remain unchanged.
-        </p>
+
+        <div class="prep-info">
+            <div class="prep-info-icon">i</div>
+
+            <p>
+                Manage your uploaded datasets by creating editable copies
+                and organising dataset information. You can rename datasets
+                and manage columns before proceeding with data cleaning.
+                Your original dataset will remain unchanged when creating
+                an editable copy.
+            </p>
+        </div>
     </div>
 
     <div class="prep-card">
         <h2>Your Datasets</h2>
+
         <p class="prep-description">
-            Select a dataset to create an editable copy or rename it.
+            Select a dataset to clean, create an editable copy, rename
+            your dataset or manage its columns.
         </p>
 
         <?php if (count($datasets) > 0): ?>
@@ -699,56 +811,78 @@ require 'data_management_header.php';
 
                     <tbody>
                         <?php foreach ($datasets as $item): ?>
+
+                            <?php
+                            $datasetFormat = strtolower(
+                                $item['file_type']
+                                ?: pathinfo(
+                                    $item['file_name'] ?? '',
+                                    PATHINFO_EXTENSION
+                                )
+                            );
+
+                            $isEditableCopy = !empty($item['parent_dataset_id']);
+                            ?>
+
                             <tr>
                                 <td>
-<strong>
-    <?= e(
-        $item['dataset_name']
-        ?: pathinfo($item['file_name'] ?? 'Untitled Dataset', PATHINFO_FILENAME)
-    ) ?>
-</strong>                                    <br>
+                                    <strong>
+                                        <?= e(
+                                            $item['dataset_name']
+                                            ?: pathinfo(
+                                                $item['file_name'] ?? 'Untitled Dataset',
+                                                PATHINFO_FILENAME
+                                            )
+                                        ) ?>
+                                    </strong>
 
-                                    <?php if (!empty($item['parent_dataset_id'])): ?>
-                                        <small>Editable Copy</small>
+                                    <br>
+
+                                    <?php if ($isEditableCopy): ?>
+                                        <span class="dataset-type">
+                                            Editable Copy
+                                        </span>
                                     <?php else: ?>
-                                        <small>Original Dataset</small>
+                                        <span class="dataset-type">
+                                            Original Dataset
+                                        </span>
                                     <?php endif; ?>
                                 </td>
 
                                 <td>
-<?= strtoupper(
-    e(
-        $item['file_type']
-        ?: pathinfo($item['file_name'] ?? '', PATHINFO_EXTENSION)
-    )
-) ?>                                </td>
+                                    <span class="dataset-format">
+                                        <?= strtoupper(e($datasetFormat)) ?>
+                                    </span>
+                                </td>
 
                                 <td>
                                     <?= e($item['created_at']) ?>
                                 </td>
 
                                 <td>
-                                    <div class="prep-actions">
+                                    <div class="dataset-actions">
+
                                         <a
                                             href="dataset_preview.php?id=<?= (int)$item['id'] ?>"
                                             class="prep-btn secondary"
                                         >
-                                            View
+                                            Data Cleaning
                                         </a>
 
-<?php if (
-    strtolower(
-        $item['file_type']
-        ?: pathinfo($item['file_name'] ?? '', PATHINFO_EXTENSION)
-    ) === 'csv'
-): ?>                                            <form method="POST">
+                                        <?php if ($datasetFormat === 'csv'): ?>
+
+                                            <form method="POST">
                                                 <input
                                                     type="hidden"
                                                     name="csrf_token"
                                                     value="<?= e(csrf_token()) ?>"
                                                 >
 
-                                                <input type="hidden" name="action" value="copy">
+                                                <input
+                                                    type="hidden"
+                                                    name="action"
+                                                    value="copy"
+                                                >
 
                                                 <input
                                                     type="hidden"
@@ -760,58 +894,73 @@ require 'data_management_header.php';
                                                     Create Copy
                                                 </button>
                                             </form>
+
                                         <?php endif; ?>
+
                                     </div>
 
-                                    <details style="margin-top:12px;">
-                                        <summary style="cursor:pointer;color:#9f2457;font-weight:600;">
-                                            Rename Dataset
-                                        </summary>
+                                    <div class="dataset-manage">
 
-                                        <form method="POST" class="prep-form">
-                                            <input
-                                                type="hidden"
-                                                name="csrf_token"
-                                                value="<?= e(csrf_token()) ?>"
-                                            >
+                                        <details>
+                                            <summary>
+                                                Rename Dataset
+                                            </summary>
 
-                                            <input type="hidden" name="action" value="rename">
+                                            <form method="POST" class="prep-form">
 
-                                            <input
-                                                type="hidden"
-                                                name="dataset_id"
-                                                value="<?= (int)$item['id'] ?>"
-                                            >
+                                                <input
+                                                    type="hidden"
+                                                    name="csrf_token"
+                                                    value="<?= e(csrf_token()) ?>"
+                                                >
 
-                                            <input
-                                                type="text"
-                                                name="new_name"
-                                                value="<?= e($item['dataset_name']) ?>"
-                                                maxlength="255"
-                                                required
-                                            >
+                                                <input
+                                                    type="hidden"
+                                                    name="action"
+                                                    value="rename"
+                                                >
 
-                                            <button type="submit" class="prep-btn">
-                                                Save
-                                            </button>
-                                        </form>
-                                    </details>
+                                                <input
+                                                    type="hidden"
+                                                    name="dataset_id"
+                                                    value="<?= (int)$item['id'] ?>"
+                                                >
 
-                                    <?php if (
-                                        !empty($item['parent_dataset_id']) &&
-                                        strtolower($item['file_type']) === 'csv'
-                                    ): ?>
-                                        <div style="margin-top:12px;">
-                                            <a
-                                                href="data_preparation.php?edit=<?= (int)$item['id'] ?>"
-                                                class="prep-btn secondary"
-                                            >
-                                                Manage Columns
-                                            </a>
-                                        </div>
-                                    <?php endif; ?>
+                                                <input
+                                                    type="text"
+                                                    name="new_name"
+                                                    value="<?= e($item['dataset_name']) ?>"
+                                                    maxlength="255"
+                                                    required
+                                                >
+
+                                                <button type="submit" class="prep-btn">
+                                                    Save
+                                                </button>
+
+                                            </form>
+                                        </details>
+
+                                        <?php if (
+                                            $isEditableCopy &&
+                                            $datasetFormat === 'csv'
+                                        ): ?>
+
+                                            <div style="margin-top:12px;">
+                                                <a
+                                                    href="data_preparation.php?edit=<?= (int)$item['id'] ?>"
+                                                    class="prep-btn secondary"
+                                                >
+                                                    Manage Columns
+                                                </a>
+                                            </div>
+
+                                        <?php endif; ?>
+
+                                    </div>
                                 </td>
                             </tr>
+
                         <?php endforeach; ?>
                     </tbody>
                 </table>
@@ -833,6 +982,7 @@ require 'data_management_header.php';
     <?php if ($selectedDataset): ?>
 
         <div class="prep-card">
+
             <h2>Manage Columns</h2>
 
             <p class="prep-description">
@@ -850,13 +1000,18 @@ require 'data_management_header.php';
             </h3>
 
             <form method="POST" class="add-column-form">
+
                 <input
                     type="hidden"
                     name="csrf_token"
                     value="<?= e(csrf_token()) ?>"
                 >
 
-                <input type="hidden" name="action" value="add_column">
+                <input
+                    type="hidden"
+                    name="action"
+                    value="add_column"
+                >
 
                 <input
                     type="hidden"
@@ -875,6 +1030,7 @@ require 'data_management_header.php';
                 <button type="submit" class="prep-btn">
                     + Add Column
                 </button>
+
             </form>
 
             <p class="prep-description">
@@ -893,6 +1049,7 @@ require 'data_management_header.php';
                     <?php foreach ($selectedHeaders as $index => $header): ?>
 
                         <div class="column-item">
+
                             <div>
                                 <strong><?= e($header) ?></strong>
                                 <br>
@@ -902,13 +1059,18 @@ require 'data_management_header.php';
                             <div class="column-actions">
 
                                 <form method="POST">
+
                                     <input
                                         type="hidden"
                                         name="csrf_token"
                                         value="<?= e(csrf_token()) ?>"
                                     >
 
-                                    <input type="hidden" name="action" value="rename_column">
+                                    <input
+                                        type="hidden"
+                                        name="action"
+                                        value="rename_column"
+                                    >
 
                                     <input
                                         type="hidden"
@@ -933,19 +1095,25 @@ require 'data_management_header.php';
                                     <button type="submit" class="prep-btn">
                                         Rename
                                     </button>
+
                                 </form>
 
                                 <form
                                     method="POST"
                                     onsubmit="return confirm('Are you sure you want to delete this column? This action cannot be undone.');"
                                 >
+
                                     <input
                                         type="hidden"
                                         name="csrf_token"
                                         value="<?= e(csrf_token()) ?>"
                                     >
 
-                                    <input type="hidden" name="action" value="delete_column">
+                                    <input
+                                        type="hidden"
+                                        name="action"
+                                        value="delete_column"
+                                    >
 
                                     <input
                                         type="hidden"
@@ -962,6 +1130,7 @@ require 'data_management_header.php';
                                     <button type="submit" class="prep-btn danger">
                                         Delete
                                     </button>
+
                                 </form>
 
                             </div>
@@ -984,6 +1153,7 @@ require 'data_management_header.php';
             <a href="data_preparation.php" class="prep-btn secondary">
                 ← Back to Datasets
             </a>
+
         </div>
 
     <?php endif; ?>

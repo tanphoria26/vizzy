@@ -1,9 +1,9 @@
 <?php
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 
 $user = require_login($pdo);
 
-$pageTitle = 'View Dataset';
+$pageTitle = 'Data Cleaning';
 
 $error = '';
 $success = '';
@@ -33,10 +33,13 @@ if (!in_array($sortOrder, ['asc', 'desc'], true)) {
 
 $datasetId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 
+$aiReport = null;
+$aiCleaningResult = null;
 
-// ========================================
-// HELPER FUNCTIONS
-// ========================================
+
+/* =========================================
+   HELPER FUNCTIONS
+========================================= */
 
 function getOwnedDataset($pdo, $datasetId, $userId)
 {
@@ -49,20 +52,19 @@ function getOwnedDataset($pdo, $datasetId, $userId)
 
     $stmt->execute([$datasetId, $userId]);
 
-    return $stmt->fetch();
+    return $stmt->fetch(PDO::FETCH_ASSOC);
 }
-
 
 function isEmptyCsvRow($row)
 {
-    return count(array_filter(
-        $row,
-        function ($value) {
-            return trim((string)$value) !== '';
+    foreach ($row as $value) {
+        if (trim((string)$value) !== '') {
+            return false;
         }
-    )) === 0;
-}
+    }
 
+    return true;
+}
 
 function normalizeCsvRow($row, $columnCount)
 {
@@ -74,9 +76,185 @@ function normalizeCsvRow($row, $columnCount)
 
     return $row;
 }
-// ========================================
-// HANDLE POST ACTIONS
-// ========================================
+
+function getDatasetFilePath($dataset)
+{
+    $filename = basename($dataset['stored_filename']);
+
+    return __DIR__ . '/uploads/datasets/' . $filename;
+}
+
+function scanCsvQuality($filePath)
+{
+    $result = [
+        'rows' => 0,
+        'columns' => 0,
+        'missing_cells' => 0,
+        'duplicate_rows' => 0,
+        'whitespace_cells' => 0,
+        'total_cells' => 0,
+        'score' => 100
+    ];
+
+    $handle = fopen($filePath, 'r');
+
+    if (!$handle) {
+        return $result;
+    }
+
+    $headers = fgetcsv($handle, 0, ',', '"', '\\');
+
+    if ($headers === false) {
+        fclose($handle);
+        return $result;
+    }
+
+    if (isset($headers[0])) {
+        $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', $headers[0]);
+    }
+
+    $columnCount = count($headers);
+    $result['columns'] = $columnCount;
+
+    $seen = [];
+
+    while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+
+        $row = normalizeCsvRow($row, $columnCount);
+
+        if (isEmptyCsvRow($row)) {
+            continue;
+        }
+
+        $result['rows']++;
+
+        foreach ($row as $value) {
+
+            $value = (string)$value;
+
+            $result['total_cells']++;
+
+            if (trim($value) === '') {
+                $result['missing_cells']++;
+            }
+
+            if ($value !== trim($value)) {
+                $result['whitespace_cells']++;
+            }
+
+            if (preg_match('/\s{2,}/u', $value)) {
+                $result['whitespace_cells']++;
+            }
+        }
+
+        $rowKey = serialize($row);
+
+        if (isset($seen[$rowKey])) {
+            $result['duplicate_rows']++;
+        } else {
+            $seen[$rowKey] = true;
+        }
+    }
+
+    fclose($handle);
+
+    $totalCells = max(1, $result['total_cells']);
+
+    $missingRate = $result['missing_cells'] / $totalCells;
+    $duplicateRate = $result['duplicate_rows'] / max(1, $result['rows']);
+    $whitespaceRate = $result['whitespace_cells'] / $totalCells;
+
+    $score = 100
+        - ($missingRate * 50)
+        - ($duplicateRate * 30)
+        - ($whitespaceRate * 20);
+
+    $result['score'] = max(0, min(100, round($score)));
+
+    return $result;
+}
+
+function cleanCsvToNewFile($sourcePath, $destinationPath, $removeDuplicates, $trimWhitespace)
+{
+    $input = fopen($sourcePath, 'r');
+    $output = fopen($destinationPath, 'w');
+
+    if (!$input || !$output) {
+        if ($input) fclose($input);
+        if ($output) fclose($output);
+        return false;
+    }
+
+    $headers = fgetcsv($input, 0, ',', '"', '\\');
+
+    if ($headers === false) {
+        fclose($input);
+        fclose($output);
+        return false;
+    }
+
+    fputcsv($output, $headers, ',', '"', '\\');
+
+    $columnCount = count($headers);
+    $seen = [];
+
+    $rowCount = 0;
+    $removedDuplicates = 0;
+    $trimmedCells = 0;
+
+    while (($row = fgetcsv($input, 0, ',', '"', '\\')) !== false) {
+
+        $row = normalizeCsvRow($row, $columnCount);
+
+        if (isEmptyCsvRow($row)) {
+            continue;
+        }
+
+        if ($trimWhitespace) {
+
+            foreach ($row as $index => $value) {
+
+                $cleanValue = preg_replace('/\s+/u', ' ', trim((string)$value));
+
+                if ($cleanValue !== $value) {
+                    $trimmedCells++;
+                }
+
+                $row[$index] = $cleanValue;
+            }
+        }
+
+        if ($removeDuplicates) {
+
+            $rowKey = serialize($row);
+
+            if (isset($seen[$rowKey])) {
+                $removedDuplicates++;
+                continue;
+            }
+
+            $seen[$rowKey] = true;
+        }
+
+        fputcsv($output, $row, ',', '"', '\\');
+
+        $rowCount++;
+    }
+
+    fclose($input);
+    fclose($output);
+
+    return [
+        'row_count' => $rowCount,
+        'removed_duplicates' => $removedDuplicates,
+        'trimmed_cells' => $trimmedCells
+    ];
+}
+
+
+/* =========================================
+   HANDLE POST ACTIONS
+========================================= */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -106,21 +284,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $error = 'Dataset not found.';
 
-        } elseif (empty($postDataset['parent_dataset_id'])) {
-
-            $error = 'Original datasets cannot be modified.';
-
         } elseif (strtolower($postDataset['file_type']) !== 'csv') {
 
-            $error = 'Only CSV datasets can be modified.';
+            $error = 'Only CSV datasets are supported.';
 
         } else {
 
-            $storedFilename = basename(
-                $postDataset['stored_filename']
-            );
-
-            $filePath = __DIR__ . '/uploads/datasets/' . $storedFilename;
+            $filePath = getDatasetFilePath($postDataset);
 
             if (!is_file($filePath) || !is_readable($filePath)) {
 
@@ -128,12 +298,142 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             } else {
 
+                $isEditableCopy = !empty($postDataset['parent_dataset_id']);
 
-                // ========================================
-                // REMOVE DUPLICATE ROWS
-                // ========================================
+                /* ---------------------------------
+                   AI DATA CLEANING
+                --------------------------------- */
 
-                if ($action === 'remove_duplicates') {
+                if ($action === 'ai_clean') {
+
+                    $removeDuplicates = isset($_POST['remove_duplicates']);
+                    $trimWhitespace = isset($_POST['trim_whitespace']);
+
+                    if (!$removeDuplicates && !$trimWhitespace) {
+
+                        $error = 'Please select at least one cleaning action.';
+
+                    } else {
+
+                        $folder = __DIR__ . '/uploads/datasets/';
+
+                        if (!is_dir($folder)) {
+                            mkdir($folder, 0775, true);
+                        }
+
+                        $newFilename = bin2hex(random_bytes(16)) . '.csv';
+                        $newPath = $folder . $newFilename;
+
+                        $cleanResult = cleanCsvToNewFile(
+                            $filePath,
+                            $newPath,
+                            $removeDuplicates,
+                            $trimWhitespace
+                        );
+
+                        if ($cleanResult === false) {
+
+                            $error = 'Unable to clean the CSV file.';
+
+                        } else {
+
+                            $originalName = pathinfo(
+                                $postDataset['original_filename'],
+                                PATHINFO_FILENAME
+                            );
+
+                            $newDatasetName = $postDataset['dataset_name']
+                                . ' - AI Cleaned';
+
+                            $relativePath = 'uploads/datasets/' . $newFilename;
+
+                            try {
+
+                                $pdo->beginTransaction();
+
+                                $stmt = $pdo->prepare("
+                                    INSERT INTO datasets (
+                                        user_id,
+                                        dataset_name,
+                                        original_filename,
+                                        stored_filename,
+                                        file_path,
+                                        file_type,
+                                        file_size,
+                                        row_count,
+                                        column_count,
+                                        source_type,
+                                        source_url,
+                                        content_json,
+                                        parent_dataset_id,
+                                        file_name,
+                                        data_type
+                                    ) VALUES (
+                                        ?, ?, ?, ?, ?, 'csv', ?, ?, ?,
+                                        'csv', ?, ?, ?, ?, 'other'
+                                    )
+                                ");
+
+                                $stmt->execute([
+                                    $user['id'],
+                                    $newDatasetName,
+                                    $postDataset['original_filename'],
+                                    $newFilename,
+                                    $relativePath,
+                                    filesize($newPath),
+                                    $cleanResult['row_count'],
+                                    (int)$postDataset['column_count'],
+                                    $relativePath,
+                                    json_encode([
+                                        'cleaned_from' => $postDatasetId,
+                                        'cleaning_type' => 'rule_based_ai',
+                                        'removed_duplicates' => $cleanResult['removed_duplicates'],
+                                        'trimmed_cells' => $cleanResult['trimmed_cells']
+                                    ]),
+                                    $postDatasetId,
+                                    $postDataset['original_filename']
+                                ]);
+
+                                $newDatasetId = $pdo->lastInsertId();
+
+                                $pdo->commit();
+
+                                header(
+                                    'Location: dataset_preview.php?' .
+                                    http_build_query([
+                                        'id' => $newDatasetId,
+                                        'ai_cleaned' => 1
+                                    ])
+                                );
+
+                                exit;
+
+                            } catch (Exception $e) {
+
+                                if ($pdo->inTransaction()) {
+                                    $pdo->rollBack();
+                                }
+
+                                if (is_file($newPath)) {
+                                    unlink($newPath);
+                                }
+
+                                $error = 'Unable to save cleaned dataset: ' . $e->getMessage();
+                            }
+                        }
+                    }
+                }
+
+                /* ---------------------------------
+                   MANUAL ACTIONS
+                   Only editable copies can be changed.
+                --------------------------------- */
+
+                elseif (!$isEditableCopy) {
+
+                    $error = 'Original datasets cannot be modified. Create an editable copy first.';
+
+                } elseif ($action === 'remove_duplicates') {
 
                     $input = fopen($filePath, 'r');
 
@@ -145,426 +445,163 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         $header = fgetcsv($input, 0, ',', '"', '\\');
 
-                        if ($header === false || count($header) === 0) {
+                        $tempPath = tempnam(
+                            __DIR__ . '/uploads/datasets',
+                            'csv_'
+                        );
 
-                            $error = 'Invalid CSV header.';
+                        $output = $tempPath ? fopen($tempPath, 'w') : false;
+
+                        if (!$header || !$output) {
+
+                            $error = 'Unable to prepare dataset changes.';
 
                             fclose($input);
 
+                            if ($output) fclose($output);
+                            if ($tempPath && is_file($tempPath)) unlink($tempPath);
+
                         } else {
 
-                            $tempPath = tempnam(
-                                __DIR__ . '/uploads/datasets',
-                                'csv_'
-                            );
+                            fputcsv($output, $header, ',', '"', '\\');
 
-                            $output = $tempPath
-                                ? fopen($tempPath, 'w')
-                                : false;
+                            $seen = [];
+                            $removed = 0;
+                            $remaining = 0;
 
-                            if (!$output) {
+                            while (($row = fgetcsv($input, 0, ',', '"', '\\')) !== false) {
 
-                                $error = 'Unable to prepare dataset changes.';
+                                $row = normalizeCsvRow($row, count($header));
 
-                                fclose($input);
-
-                                if ($tempPath && is_file($tempPath)) {
-                                    unlink($tempPath);
+                                if (isEmptyCsvRow($row)) {
+                                    continue;
                                 }
+
+                                $key = serialize($row);
+
+                                if (isset($seen[$key])) {
+                                    $removed++;
+                                    continue;
+                                }
+
+                                $seen[$key] = true;
+
+                                fputcsv($output, $row, ',', '"', '\\');
+                                $remaining++;
+                            }
+
+                            fclose($input);
+                            fclose($output);
+
+                            if (copy($tempPath, $filePath)) {
+
+                                $stmt = $pdo->prepare("
+                                    UPDATE datasets
+                                    SET file_size = ?, row_count = ?, column_count = ?
+                                    WHERE id = ? AND user_id = ?
+                                ");
+
+                                $stmt->execute([
+                                    filesize($filePath),
+                                    $remaining,
+                                    count($header),
+                                    $postDatasetId,
+                                    $user['id']
+                                ]);
+
+                                unlink($tempPath);
+
+                                header(
+                                    'Location: dataset_preview.php?' .
+                                    http_build_query([
+                                        'id' => $postDatasetId,
+                                        'duplicates_removed' => $removed
+                                    ])
+                                );
+
+                                exit;
 
                             } else {
 
-                                fputcsv($output, $header, ',', '"', '\\');
-
-                                $seenRows = [];
-                                $removedCount = 0;
-                                $remainingRows = 0;
-                                $columnCount = count($header);
-
-                                while (
-                                    ($row = fgetcsv($input, 0, ',', '"', '\\')) !== false
-                                ) {
-
-                                    $row = normalizeCsvRow(
-                                        $row,
-                                        $columnCount
-                                    );
-
-                                    if (isEmptyCsvRow($row)) {
-
-                                        fputcsv(
-                                            $output,
-                                            $row,
-                                            ',',
-                                            '"',
-                                            '\\'
-                                        );
-
-                                        continue;
-                                    }
-
-                                    $rowKey = serialize($row);
-
-                                    if (isset($seenRows[$rowKey])) {
-
-                                        $removedCount++;
-
-                                        continue;
-                                    }
-
-                                    $seenRows[$rowKey] = true;
-
-                                    fputcsv(
-                                        $output,
-                                        $row,
-                                        ',',
-                                        '"',
-                                        '\\'
-                                    );
-
-                                    $remainingRows++;
-                                }
-
-                                fclose($input);
-                                fclose($output);
-
-                                if (!copy($tempPath, $filePath)) {
-
-                                    $error = 'Unable to save duplicate removal changes.';
-
-                                } else {
-
-                                    $stmt = $pdo->prepare("
-                                        UPDATE datasets
-                                        SET file_size = ?,
-                                            row_count = ?,
-                                            column_count = ?
-                                        WHERE id = ? AND user_id = ?
-                                    ");
-
-                                    $stmt->execute([
-                                        filesize($filePath),
-                                        $remainingRows,
-                                        $columnCount,
-                                        $postDatasetId,
-                                        $user['id']
-                                    ]);
-
-                                    unlink($tempPath);
-
-                                    header(
-                                        'Location: dataset_preview.php?' .
-                                        http_build_query([
-                                            'id' => $postDatasetId,
-                                            'duplicates_removed' => $removedCount
-                                        ])
-                                    );
-
-                                    exit;
-                                }
-
-                                if (is_file($tempPath)) {
-                                    unlink($tempPath);
-                                }
+                                $error = 'Unable to save changes.';
+                                unlink($tempPath);
                             }
                         }
                     }
                 }
-
-
-                // ========================================
-                // ADD NEW ROW
-                // ========================================
 
                 elseif ($action === 'add_row') {
 
-                    $newRow = $_POST['new_row'] ?? [];
+                    $input = fopen($filePath, 'r');
+                    $header = $input ? fgetcsv($input, 0, ',', '"', '\\') : false;
 
-                    if (!is_array($newRow)) {
+                    if (!$input || !$header) {
 
-                        $error = 'Invalid row information.';
+                        $error = 'Unable to read dataset.';
 
                     } else {
 
-                        $input = fopen($filePath, 'r');
+                        $newRow = [];
 
-                        if (!$input) {
+                        foreach ($header as $index => $column) {
+                            $value = $_POST['new_row'][$index] ?? '';
+                            $newRow[] = is_scalar($value) ? (string)$value : '';
+                        }
 
-                            $error = 'Unable to read dataset.';
+                        $outputPath = tempnam(__DIR__ . '/uploads/datasets', 'csv_');
+                        $output = $outputPath ? fopen($outputPath, 'w') : false;
+
+                        if (!$output) {
+
+                            $error = 'Unable to prepare dataset changes.';
 
                         } else {
 
-                            $header = fgetcsv($input, 0, ',', '"', '\\');
+                            fputcsv($output, $header, ',', '"', '\\');
 
-                            if ($header === false || count($header) === 0) {
+                            $count = 0;
 
-                                $error = 'Invalid CSV header.';
+                            while (($row = fgetcsv($input, 0, ',', '"', '\\')) !== false) {
+                                fputcsv($output, $row, ',', '"', '\\');
+                                if (!isEmptyCsvRow($row)) $count++;
+                            }
 
-                                fclose($input);
+                            fputcsv($output, $newRow, ',', '"', '\\');
 
-                            } elseif (count($newRow) !== count($header)) {
+                            fclose($input);
+                            fclose($output);
 
-                                $error = 'Please fill in all column fields correctly.';
+                            if (copy($outputPath, $filePath)) {
 
-                                fclose($input);
+                                $stmt = $pdo->prepare("
+                                    UPDATE datasets
+                                    SET file_size = ?, row_count = ?, column_count = ?
+                                    WHERE id = ? AND user_id = ?
+                                ");
+
+                                $stmt->execute([
+                                    filesize($filePath),
+                                    $count + 1,
+                                    count($header),
+                                    $postDatasetId,
+                                    $user['id']
+                                ]);
+
+                                unlink($outputPath);
+
+                                header("Location: dataset_preview.php?id=$postDatasetId&added=1");
+                                exit;
 
                             } else {
 
-                                $tempPath = tempnam(
-                                    __DIR__ . '/uploads/datasets',
-                                    'csv_'
-                                );
-
-                                $output = $tempPath
-                                    ? fopen($tempPath, 'w')
-                                    : false;
-
-                                if (!$output) {
-
-                                    $error = 'Unable to prepare dataset changes.';
-
-                                    fclose($input);
-
-                                    if ($tempPath && is_file($tempPath)) {
-                                        unlink($tempPath);
-                                    }
-
-                                } else {
-
-                                    fputcsv($output, $header, ',', '"', '\\');
-
-                                    $rowCount = 0;
-
-                                    while (
-                                        ($row = fgetcsv($input, 0, ',', '"', '\\')) !== false
-                                    ) {
-
-                                        fputcsv($output, $row, ',', '"', '\\');
-
-                                        if (!isEmptyCsvRow($row)) {
-                                            $rowCount++;
-                                        }
-                                    }
-
-                                    $cleanRow = [];
-
-                                    for ($i = 0; $i < count($header); $i++) {
-
-                                        $value = $newRow[$i] ?? '';
-
-                                        if (!is_scalar($value)) {
-                                            $value = '';
-                                        }
-
-                                        $cleanRow[] = (string)$value;
-                                    }
-
-                                    fputcsv(
-                                        $output,
-                                        $cleanRow,
-                                        ',',
-                                        '"',
-                                        '\\'
-                                    );
-
-                                    $rowCount++;
-
-                                    fclose($input);
-                                    fclose($output);
-
-                                    if (!copy($tempPath, $filePath)) {
-
-                                        $error = 'Unable to save new record.';
-
-                                    } else {
-
-                                        $stmt = $pdo->prepare("
-                                            UPDATE datasets
-                                            SET file_size = ?,
-                                                row_count = ?,
-                                                column_count = ?
-                                            WHERE id = ? AND user_id = ?
-                                        ");
-
-                                        $stmt->execute([
-                                            filesize($filePath),
-                                            $rowCount,
-                                            count($header),
-                                            $postDatasetId,
-                                            $user['id']
-                                        ]);
-
-                                        unlink($tempPath);
-
-                                        header(
-                                            'Location: dataset_preview.php?' .
-                                            http_build_query([
-                                                'id' => $postDatasetId,
-                                                'added' => 1
-                                            ])
-                                        );
-
-                                        exit;
-                                    }
-
-                                    if (is_file($tempPath)) {
-                                        unlink($tempPath);
-                                    }
-                                }
+                                $error = 'Unable to save new row.';
+                                unlink($outputPath);
                             }
                         }
                     }
                 }
 
-
-                // ========================================
-                // DELETE ROW
-                // ========================================
-
-                elseif ($action === 'delete_row') {
-
-                    $rowIndex = filter_input(
-                        INPUT_POST,
-                        'row_index',
-                        FILTER_VALIDATE_INT
-                    );
-
-                    if (
-                        $rowIndex === false ||
-                        $rowIndex === null ||
-                        $rowIndex < 0
-                    ) {
-
-                        $error = 'Invalid record selected.';
-
-                    } else {
-
-                        $input = fopen($filePath, 'r');
-
-                        if (!$input) {
-
-                            $error = 'Unable to read dataset.';
-
-                        } else {
-
-                            $header = fgetcsv($input, 0, ',', '"', '\\');
-
-                            if ($header === false) {
-
-                                $error = 'CSV file is empty.';
-
-                                fclose($input);
-
-                            } else {
-
-                                $tempPath = tempnam(
-                                    __DIR__ . '/uploads/datasets',
-                                    'csv_'
-                                );
-
-                                $output = $tempPath
-                                    ? fopen($tempPath, 'w')
-                                    : false;
-
-                                if (!$output) {
-
-                                    $error = 'Unable to prepare dataset changes.';
-
-                                    fclose($input);
-
-                                    if ($tempPath && is_file($tempPath)) {
-                                        unlink($tempPath);
-                                    }
-
-                                } else {
-
-                                    fputcsv($output, $header, ',', '"', '\\');
-
-                                    $currentRow = 0;
-                                    $rowFound = false;
-                                    $remainingRows = 0;
-
-                                    while (
-                                        ($row = fgetcsv($input, 0, ',', '"', '\\')) !== false
-                                    ) {
-
-                                        if ($currentRow === $rowIndex) {
-
-                                            $rowFound = true;
-
-                                        } else {
-
-                                            fputcsv(
-                                                $output,
-                                                $row,
-                                                ',',
-                                                '"',
-                                                '\\'
-                                            );
-
-                                            if (!isEmptyCsvRow($row)) {
-                                                $remainingRows++;
-                                            }
-                                        }
-
-                                        $currentRow++;
-                                    }
-
-                                    fclose($input);
-                                    fclose($output);
-
-                                    if (!$rowFound) {
-
-                                        $error = 'Selected record could not be found.';
-
-                                    } elseif (!copy($tempPath, $filePath)) {
-
-                                        $error = 'Unable to delete selected record.';
-
-                                    } else {
-
-                                        $stmt = $pdo->prepare("
-                                            UPDATE datasets
-                                            SET file_size = ?,
-                                                row_count = ?
-                                            WHERE id = ? AND user_id = ?
-                                        ");
-
-                                        $stmt->execute([
-                                            filesize($filePath),
-                                            $remainingRows,
-                                            $postDatasetId,
-                                            $user['id']
-                                        ]);
-
-                                        unlink($tempPath);
-
-                                        header(
-                                            'Location: dataset_preview.php?' .
-                                            http_build_query([
-                                                'id' => $postDatasetId,
-                                                'deleted' => 1
-                                            ])
-                                        );
-
-                                        exit;
-                                    }
-
-                                    if (is_file($tempPath)) {
-                                        unlink($tempPath);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-
-                // ========================================
-                // EDIT CELL VALUE
-                // ========================================
-
-                elseif ($action === 'edit_cell' || $action === '') {
+                elseif ($action === 'delete_row' || $action === 'edit_cell') {
 
                     $rowIndex = filter_input(
                         INPUT_POST,
@@ -578,148 +615,97 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         FILTER_VALIDATE_INT
                     );
 
-                    $newValue = $_POST['new_value'] ?? '';
+                    $input = fopen($filePath, 'r');
 
-                    if (
-                        $rowIndex === false ||
-                        $rowIndex === null ||
-                        $rowIndex < 0 ||
-                        $columnIndex === false ||
-                        $columnIndex === null ||
-                        $columnIndex < 0 ||
-                        !is_scalar($newValue)
-                    ) {
+                    if (!$input) {
 
-                        $error = 'Invalid editing information.';
+                        $error = 'Unable to read dataset.';
 
                     } else {
 
-                        $input = fopen($filePath, 'r');
+                        $header = fgetcsv($input, 0, ',', '"', '\\');
 
-                        if (!$input) {
+                        $tempPath = tempnam(__DIR__ . '/uploads/datasets', 'csv_');
+                        $output = $tempPath ? fopen($tempPath, 'w') : false;
 
-                            $error = 'Unable to read dataset.';
+                        if (!$header || !$output) {
+
+                            $error = 'Unable to prepare dataset changes.';
 
                         } else {
 
-                            $header = fgetcsv($input, 0, ',', '"', '\\');
+                            fputcsv($output, $header, ',', '"', '\\');
 
-                            if (
-                                $header === false ||
-                                !isset($header[$columnIndex])
-                            ) {
+                            $currentIndex = 0;
+                            $rowCount = 0;
 
-                                $error = 'Invalid column selected.';
+                            while (($row = fgetcsv($input, 0, ',', '"', '\\')) !== false) {
 
-                                fclose($input);
+                                $row = normalizeCsvRow($row, count($header));
+
+                                if ($currentIndex === $rowIndex && $action === 'delete_row') {
+                                    $currentIndex++;
+                                    continue;
+                                }
+
+                                if (
+                                    $currentIndex === $rowIndex &&
+                                    $action === 'edit_cell' &&
+                                    isset($header[$columnIndex])
+                                ) {
+                                    $newValue = $_POST['new_value'] ?? '';
+                                    $row[$columnIndex] = is_scalar($newValue)
+                                        ? (string)$newValue
+                                        : '';
+                                }
+
+                                fputcsv($output, $row, ',', '"', '\\');
+
+                                if (!isEmptyCsvRow($row)) {
+                                    $rowCount++;
+                                }
+
+                                $currentIndex++;
+                            }
+
+                            fclose($input);
+                            fclose($output);
+
+                            if (copy($tempPath, $filePath)) {
+
+                                $stmt = $pdo->prepare("
+                                    UPDATE datasets
+                                    SET file_size = ?, row_count = ?, column_count = ?
+                                    WHERE id = ? AND user_id = ?
+                                ");
+
+                                $stmt->execute([
+                                    filesize($filePath),
+                                    $rowCount,
+                                    count($header),
+                                    $postDatasetId,
+                                    $user['id']
+                                ]);
+
+                                unlink($tempPath);
+
+                                $message = $action === 'delete_row'
+                                    ? 'deleted=1'
+                                    : 'updated=1';
+
+                                header("Location: dataset_preview.php?id=$postDatasetId&$message");
+                                exit;
 
                             } else {
 
-                                $tempPath = tempnam(
-                                    __DIR__ . '/uploads/datasets',
-                                    'csv_'
-                                );
-
-                                $output = $tempPath
-                                    ? fopen($tempPath, 'w')
-                                    : false;
-
-                                if (!$output) {
-
-                                    $error = 'Unable to prepare dataset changes.';
-
-                                    fclose($input);
-
-                                    if ($tempPath && is_file($tempPath)) {
-                                        unlink($tempPath);
-                                    }
-
-                                } else {
-
-                                    fputcsv($output, $header, ',', '"', '\\');
-
-                                    $currentRow = 0;
-                                    $rowFound = false;
-
-                                    while (
-                                        ($row = fgetcsv($input, 0, ',', '"', '\\')) !== false
-                                    ) {
-
-                                        $row = normalizeCsvRow(
-                                            $row,
-                                            count($header)
-                                        );
-
-                                        if ($currentRow === $rowIndex) {
-
-                                            $row[$columnIndex] = (string)$newValue;
-
-                                            $rowFound = true;
-                                        }
-
-                                        fputcsv(
-                                            $output,
-                                            $row,
-                                            ',',
-                                            '"',
-                                            '\\'
-                                        );
-
-                                        $currentRow++;
-                                    }
-
-                                    fclose($input);
-                                    fclose($output);
-
-                                    if (!$rowFound) {
-
-                                        $error = 'Selected record could not be found.';
-
-                                    } elseif (!copy($tempPath, $filePath)) {
-
-                                        $error = 'Unable to save dataset changes.';
-
-                                    } else {
-
-                                        $stmt = $pdo->prepare("
-                                            UPDATE datasets
-                                            SET file_size = ?,
-                                                column_count = ?
-                                            WHERE id = ? AND user_id = ?
-                                        ");
-
-                                        $stmt->execute([
-                                            filesize($filePath),
-                                            count($header),
-                                            $postDatasetId,
-                                            $user['id']
-                                        ]);
-
-                                        unlink($tempPath);
-
-                                        $redirectParams = $_GET;
-                                        $redirectParams['id'] = $postDatasetId;
-                                        $redirectParams['updated'] = 1;
-
-                                        header(
-                                            'Location: dataset_preview.php?' .
-                                            http_build_query($redirectParams)
-                                        );
-
-                                        exit;
-                                    }
-
-                                    if (is_file($tempPath)) {
-                                        unlink($tempPath);
-                                    }
-                                }
+                                $error = 'Unable to save dataset changes.';
+                                unlink($tempPath);
                             }
                         }
                     }
                 }
 
                 else {
-
                     $error = 'Invalid action.';
                 }
             }
@@ -730,9 +716,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 
-// ========================================
-// SUCCESS MESSAGE
-// ========================================
+/* =========================================
+   SUCCESS MESSAGES
+========================================= */
 
 if (isset($_GET['updated'])) {
     $success = 'Cell value updated successfully!';
@@ -747,25 +733,18 @@ if (isset($_GET['deleted'])) {
 }
 
 if (isset($_GET['duplicates_removed'])) {
-
-    $removedCount = max(
-        0,
-        (int)$_GET['duplicates_removed']
-    );
-
-    if ($removedCount > 0) {
-
-        $success = $removedCount .
-            ' duplicate row(s) removed successfully!';
-
-    } else {
-
-        $success = 'No duplicate rows were found in this dataset.';
-    }
+    $success = (int)$_GET['duplicates_removed']
+        . ' duplicate row(s) removed successfully!';
 }
-// ========================================
-// GET DATASET
-// ========================================
+
+if (isset($_GET['ai_cleaned'])) {
+    $success = 'AI Data Cleaning completed! Your cleaned dataset has been saved as a new editable copy.';
+}
+
+
+/* =========================================
+   LOAD DATASET
+========================================= */
 
 if (!$datasetId || $datasetId < 1) {
 
@@ -773,15 +752,11 @@ if (!$datasetId || $datasetId < 1) {
 
 } else {
 
-    $dataset = getOwnedDataset(
-        $pdo,
-        $datasetId,
-        $user['id']
-    );
+    $dataset = getOwnedDataset($pdo, $datasetId, $user['id']);
 
     if (!$dataset) {
 
-        $error = 'Dataset not found or you do not have permission to access it.';
+        $error = 'Dataset not found.';
 
     } elseif (strtolower($dataset['file_type']) !== 'csv') {
 
@@ -789,9 +764,7 @@ if (!$datasetId || $datasetId < 1) {
 
     } else {
 
-        $storedFilename = basename($dataset['stored_filename']);
-
-        $filePath = __DIR__ . '/uploads/datasets/' . $storedFilename;
+        $filePath = getDatasetFilePath($dataset);
 
         if (!is_file($filePath) || !is_readable($filePath)) {
 
@@ -801,261 +774,115 @@ if (!$datasetId || $datasetId < 1) {
 
             $handle = fopen($filePath, 'r');
 
-            if ($handle === false) {
+            $headers = fgetcsv($handle, 0, ',', '"', '\\');
 
-                $error = 'Unable to read CSV file.';
+            if ($headers === false) {
+
+                $error = 'CSV file is empty.';
 
             } else {
 
-                $headers = fgetcsv($handle, 0, ',', '"', '\\');
-
-                if ($headers === false) {
-
-                    $error = 'CSV file is empty.';
-
-                } else {
-
-                    if (isset($headers[0])) {
-
-                        $headers[0] = preg_replace(
-                            '/^\xEF\xBB\xBF/',
-                            '',
-                            $headers[0]
-                        );
-                    }
-
-                    $headers = array_map('trim', $headers);
-
-                    $totalColumns = count($headers);
-
-
-                    // ========================================
-                    // VALIDATE SEARCH COLUMN
-                    // ========================================
-
-                    if (
-                        $selectedColumn !== 'all' &&
-                        (
-                            !ctype_digit($selectedColumn) ||
-                            (int)$selectedColumn >= $totalColumns
-                        )
-                    ) {
-
-                        $selectedColumn = 'all';
-                    }
-
-
-                    // ========================================
-                    // VALIDATE SORT COLUMN
-                    // ========================================
-
-                    if (
-                        $sortColumn !== 'none' &&
-                        (
-                            !ctype_digit($sortColumn) ||
-                            (int)$sortColumn >= $totalColumns
-                        )
-                    ) {
-
-                        $sortColumn = 'none';
-                    }
-
-
-                    // ========================================
-                    // SEARCH FUNCTION
-                    // ========================================
-
-                    $matchesSearch = function ($row) use (
-                        $searchTerm,
-                        $selectedColumn
-                    ) {
-
-                        if ($searchTerm === '') {
-                            return true;
-                        }
-
-                        if ($selectedColumn === 'all') {
-
-                            foreach ($row as $value) {
-
-                                $position = function_exists('mb_stripos')
-                                    ? mb_stripos((string)$value, $searchTerm)
-                                    : stripos((string)$value, $searchTerm);
-
-                                if ($position !== false) {
-                                    return true;
-                                }
-                            }
-
-                            return false;
-                        }
-
-                        $value = $row[(int)$selectedColumn] ?? '';
-
-                        return function_exists('mb_stripos')
-                            ? mb_stripos((string)$value, $searchTerm) !== false
-                            : stripos((string)$value, $searchTerm) !== false;
-                    };
-
-
-                    // ========================================
-                    // FIRST PASS: COUNT RECORDS
-                    // ========================================
-
-                    while (
-                        ($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false
-                    ) {
-
-                        if (isEmptyCsvRow($row)) {
-                            continue;
-                        }
-
-                        $totalRows++;
-
-                        if ($matchesSearch($row)) {
-                            $filteredRows++;
-                        }
-                    }
-
-                    fclose($handle);
-
-
-                    // ========================================
-                    // PAGINATION
-                    // ========================================
-
-                    $totalPages = max(
-                        1,
-                        (int)ceil($filteredRows / $recordsPerPage)
-                    );
-
-                    $currentPage = min($currentPage, $totalPages);
-
-                    $offset = ($currentPage - 1) * $recordsPerPage;
-
-
-                    // ========================================
-                    // SECOND PASS: GET ALL MATCHING RECORDS
-                    // ========================================
-
-                    $allPreviewRows = [];
-
-                    $handle = fopen($filePath, 'r');
-
-                    if ($handle !== false) {
-
-                        fgetcsv($handle, 0, ',', '"', '\\');
-
-                        $csvRowIndex = 0;
-
-                        while (
-                            ($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false
-                        ) {
-
-                            $currentCsvRowIndex = $csvRowIndex;
-
-                            $csvRowIndex++;
-
-                            if (
-                                isEmptyCsvRow($row) ||
-                                !$matchesSearch($row)
-                            ) {
-                                continue;
-                            }
-
-                            $allPreviewRows[] = [
-                                'row_index' => $currentCsvRowIndex,
-                                'values' => $row
-                            ];
-                        }
-
-                        fclose($handle);
-                    }
-
-
-                    // ========================================
-                    // SORT RECORDS
-                    // ========================================
-
-                    if ($sortColumn !== 'none') {
-
-                        $columnIndex = (int)$sortColumn;
-
-                        usort(
-                            $allPreviewRows,
-                            function ($a, $b) use (
-                                $columnIndex,
-                                $sortOrder
-                            ) {
-
-                                $valueA = trim(
-                                    (string)($a['values'][$columnIndex] ?? '')
-                                );
-
-                                $valueB = trim(
-                                    (string)($b['values'][$columnIndex] ?? '')
-                                );
-
-
-                                // Numeric sorting.
-
-                                if (
-                                    $valueA !== '' &&
-                                    $valueB !== '' &&
-                                    is_numeric($valueA) &&
-                                    is_numeric($valueB)
-                                ) {
-
-                                    $comparison = (float)$valueA
-                                        <=> (float)$valueB;
-
-                                } else {
-
-                                    // Text sorting.
-
-                                    $comparison = strnatcasecmp(
-                                        $valueA,
-                                        $valueB
-                                    );
-                                }
-
-
-                                // Keep original order for equal values.
-
-                                if ($comparison === 0) {
-
-                                    return $a['row_index']
-                                        <=> $b['row_index'];
-                                }
-
-
-                                return $sortOrder === 'asc'
-                                    ? $comparison
-                                    : -$comparison;
-                            }
-                        );
-                    }
-
-
-                    // ========================================
-                    // PAGINATION AFTER SORTING
-                    // ========================================
-
-                    $previewRows = array_slice(
-                        $allPreviewRows,
-                        $offset,
-                        $recordsPerPage
-                    );
+                if (isset($headers[0])) {
+                    $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', $headers[0]);
                 }
+
+                $headers = array_map('trim', $headers);
+                $totalColumns = count($headers);
+
+                if (
+                    $selectedColumn !== 'all' &&
+                    (!ctype_digit($selectedColumn) || (int)$selectedColumn >= $totalColumns)
+                ) {
+                    $selectedColumn = 'all';
+                }
+
+                if (
+                    $sortColumn !== 'none' &&
+                    (!ctype_digit($sortColumn) || (int)$sortColumn >= $totalColumns)
+                ) {
+                    $sortColumn = 'none';
+                }
+
+                $matchesSearch = function ($row) use ($searchTerm, $selectedColumn) {
+
+                    if ($searchTerm === '') {
+                        return true;
+                    }
+
+                    if ($selectedColumn === 'all') {
+
+                        foreach ($row as $value) {
+                            if (stripos((string)$value, $searchTerm) !== false) {
+                                return true;
+                            }
+                        }
+
+                        return false;
+                    }
+
+                    return stripos(
+                        (string)($row[(int)$selectedColumn] ?? ''),
+                        $searchTerm
+                    ) !== false;
+                };
+
+                $allPreviewRows = [];
+                $rowIndex = 0;
+
+                while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+
+                    if (isEmptyCsvRow($row)) {
+                        continue;
+                    }
+
+                    $totalRows++;
+
+                    if ($matchesSearch($row)) {
+
+                        $filteredRows++;
+
+                        $allPreviewRows[] = [
+                            'row_index' => $rowIndex,
+                            'values' => normalizeCsvRow($row, $totalColumns)
+                        ];
+                    }
+
+                    $rowIndex++;
+                }
+
+                fclose($handle);
+
+                if ($sortColumn !== 'none') {
+
+                    $columnIndex = (int)$sortColumn;
+
+                    usort($allPreviewRows, function ($a, $b) use ($columnIndex, $sortOrder) {
+
+                        $valueA = $a['values'][$columnIndex] ?? '';
+                        $valueB = $b['values'][$columnIndex] ?? '';
+
+                        if (is_numeric($valueA) && is_numeric($valueB)) {
+                            $comparison = (float)$valueA <=> (float)$valueB;
+                        } else {
+                            $comparison = strnatcasecmp($valueA, $valueB);
+                        }
+
+                        return $sortOrder === 'asc' ? $comparison : -$comparison;
+                    });
+                }
+
+                $totalPages = max(1, (int)ceil($filteredRows / $recordsPerPage));
+                $currentPage = min($currentPage, $totalPages);
+
+                $previewRows = array_slice(
+                    $allPreviewRows,
+                    ($currentPage - 1) * $recordsPerPage,
+                    $recordsPerPage
+                );
             }
         }
     }
 }
-
-
-// ========================================
-// EDIT PERMISSION
-// ========================================
 
 $canEdit = (
     $dataset &&
@@ -1064,82 +891,68 @@ $canEdit = (
 );
 
 
-// ========================================
-// FIND DUPLICATE ROWS
-// ========================================
+/* =========================================
+   AI ANALYSIS
+========================================= */
 
 if (
-    isset($_GET['show_duplicates']) &&
-    $_GET['show_duplicates'] == '1' &&
-    $canEdit &&
-    !$error
+    $dataset &&
+    !$error &&
+    isset($_GET['ai_analyze']) &&
+    $_GET['ai_analyze'] == '1'
 ) {
-
-    $duplicateHandle = fopen($filePath, 'r');
-
-    if ($duplicateHandle !== false) {
-
-        $duplicateHeaders = fgetcsv(
-            $duplicateHandle,
-            0,
-            ',',
-            '"',
-            '\\'
-        );
-
-        if ($duplicateHeaders !== false) {
-
-            $columnCount = count($duplicateHeaders);
-
-            $seenRows = [];
-            $csvRowNumber = 0;
-
-            while (
-                ($row = fgetcsv(
-                    $duplicateHandle,
-                    0,
-                    ',',
-                    '"',
-                    '\\'
-                )) !== false
-            ) {
-
-                $csvRowNumber++;
-
-                $row = normalizeCsvRow(
-                    $row,
-                    $columnCount
-                );
-
-                if (isEmptyCsvRow($row)) {
-                    continue;
-                }
-
-                $rowKey = serialize($row);
-
-                if (isset($seenRows[$rowKey])) {
-
-                    $duplicateRows[] = [
-                        'row_number' => $csvRowNumber + 1,
-                        'original_row' => $seenRows[$rowKey] + 1,
-                        'values' => $row
-                    ];
-
-                } else {
-
-                    $seenRows[$rowKey] = $csvRowNumber;
-                }
-            }
-        }
-
-        fclose($duplicateHandle);
-    }
+    $aiReport = scanCsvQuality($filePath);
 }
 
 
-// ========================================
-// PAGINATION URL
-// ========================================
+/* =========================================
+   DUPLICATE PREVIEW
+========================================= */
+
+if (
+    $dataset &&
+    $canEdit &&
+    isset($_GET['show_duplicates']) &&
+    $_GET['show_duplicates'] == '1'
+) {
+
+    $handle = fopen($filePath, 'r');
+    $duplicateHeaders = fgetcsv($handle, 0, ',', '"', '\\');
+
+    if ($duplicateHeaders !== false) {
+
+        $seen = [];
+        $number = 0;
+
+        while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+
+            $number++;
+
+            $row = normalizeCsvRow($row, count($duplicateHeaders));
+
+            if (isEmptyCsvRow($row)) {
+                continue;
+            }
+
+            $key = serialize($row);
+
+            if (isset($seen[$key])) {
+
+                $duplicateRows[] = [
+                    'row_number' => $number + 1,
+                    'original_row' => $seen[$key] + 1,
+                    'values' => $row
+                ];
+
+            } else {
+
+                $seen[$key] = $number;
+            }
+        }
+    }
+
+    fclose($handle);
+}
 
 $paginationParams = [
     'id' => $datasetId,
@@ -1164,7 +977,6 @@ require 'data_management_header.php';
 .view-heading h1 {
     color: #76183f;
     font-size: 30px;
-    margin: 5px 0;
 }
 
 .view-heading .eyebrow {
@@ -1174,7 +986,6 @@ require 'data_management_header.php';
     letter-spacing: 1.5px;
 }
 
-.view-heading .muted,
 .muted {
     color: #8a7180;
 }
@@ -1185,17 +996,17 @@ require 'data_management_header.php';
     border-radius: 16px;
     padding: 25px;
     margin: 22px 0;
-    box-shadow: 0 5px 18px rgba(118, 24, 63, 0.05);
+    box-shadow: 0 5px 18px rgba(118,24,63,.05);
 }
 
-.view-card h2 {
+.view-card h2,
+.view-card h3 {
     color: #76183f;
-    margin-top: 0;
 }
 
 .dataset-stats {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2,minmax(0,1fr));
     gap: 15px;
     margin: 22px 0;
 }
@@ -1209,7 +1020,6 @@ require 'data_management_header.php';
 
 .stat-box p {
     color: #8a7180;
-    margin: 0 0 8px;
 }
 
 .stat-box h2 {
@@ -1218,9 +1028,115 @@ require 'data_management_header.php';
     margin: 0;
 }
 
-.stat-box span {
-    color: #8a7180;
+.back-btn,
+.export-btn,
+.page-btn {
+    display: inline-block;
+    padding: 10px 18px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.back-btn,
+.export-btn {
+    background: #9f2457;
+    color: white;
+}
+
+.page-btn {
+    border: 1px solid #f0dce6;
+    color: #9f2457;
+    margin: 3px;
+}
+
+.page-btn.active {
+    background: #9f2457;
+    color: white;
+}
+
+.view-alert {
+    padding: 15px;
+    border-radius: 8px;
+    margin: 20px 0;
+}
+
+.view-alert.error {
+    background: #fff0f0;
+    color: #c0392b;
+}
+
+.view-alert.success {
+    background: #fff0f6;
+    color: #76183f;
+    border: 1px solid #f0dce6;
+}
+
+.edit-notice,
+.readonly-notice {
+    padding: 13px;
+    border-radius: 8px;
     font-size: 13px;
+    margin-top: 15px;
+}
+
+.edit-notice {
+    background: #fff0f6;
+    color: #76183f;
+    border: 1px solid #f0dce6;
+}
+
+.readonly-notice {
+    background: #f8f4f6;
+    color: #8a7180;
+}
+
+.search-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
+    align-items: center;
+}
+
+.search-form input,
+.search-form select {
+    padding: 12px;
+    border: 1px solid #e8cbd9;
+    border-radius: 8px;
+    font-size: 14px;
+    min-width: 180px;
+    flex: 1;
+    background: #fff;
+}
+
+.search-btn,
+.reset-btn,
+.duplicate-btn {
+    padding: 12px 20px;
+    border-radius: 8px;
+    border: none;
+    text-decoration: none;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.search-btn,
+.duplicate-btn {
+    background: #9f2457;
+    color: white;
+}
+
+.reset-btn {
+    background: #fff0f6;
+    color: #9f2457;
+}
+
+.search-info {
+    color: #9f2457;
+    font-size: 14px;
+    margin-top: 15px;
 }
 
 .table-wrapper {
@@ -1246,126 +1162,10 @@ require 'data_management_header.php';
 .dataset-table th {
     background: #fff0f6;
     color: #76183f;
-    font-weight: 700;
 }
 
 .dataset-table tr:hover {
     background: #fff8fb;
-}
-
-.back-btn,
-.page-btn {
-    display: inline-block;
-    padding: 10px 18px;
-    border-radius: 8px;
-    text-decoration: none;
-    font-weight: 600;
-}
-
-.back-btn {
-    background: #9f2457;
-    color: white;
-}
-
-.back-btn:hover {
-    background: #76183f;
-}
-
-.page-btn {
-    border: 1px solid #f0dce6;
-    color: #9f2457;
-    margin: 3px;
-}
-
-.page-btn.active {
-    background: #9f2457;
-    color: white;
-    border-color: #9f2457;
-}
-
-.view-alert {
-    padding: 15px;
-    border-radius: 8px;
-    margin-bottom: 20px;
-}
-
-.view-alert.error {
-    background: #fff0f0;
-    color: #c0392b;
-}
-
-.view-alert.success {
-    background: #fff0f6;
-    color: #76183f;
-    border: 1px solid #f0dce6;
-}
-
-.pagination {
-    margin-top: 22px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    align-items: center;
-}
-
-.search-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 20px;
-    align-items: center;
-}
-
-.search-form input,
-.search-form select {
-    padding: 12px;
-    border: 1px solid #e8cbd9;
-    border-radius: 8px;
-    font-size: 14px;
-    min-width: 180px;
-    flex: 1;
-    background: #fff;
-    color: #35212c;
-}
-
-.search-form input:focus,
-.search-form select:focus,
-.cell-edit-form input:focus,
-.add-row-field input:focus {
-    outline: none;
-    border-color: #9f2457;
-    box-shadow: 0 0 0 3px rgba(159, 36, 87, 0.1);
-}
-
-.search-btn,
-.reset-btn {
-    padding: 12px 20px;
-    border-radius: 8px;
-    border: none;
-    text-decoration: none;
-    font-weight: 600;
-    cursor: pointer;
-    font-size: 14px;
-}
-
-.search-btn {
-    background: #9f2457;
-    color: white;
-}
-
-.search-btn:hover {
-    background: #76183f;
-}
-
-.reset-btn {
-    background: #fff0f6;
-    color: #9f2457;
-}
-
-.search-info {
-    color: #9f2457;
-    font-size: 14px;
-    margin-top: 15px;
 }
 
 .cell-edit-form {
@@ -1374,19 +1174,18 @@ require 'data_management_header.php';
     min-width: 160px;
 }
 
-.cell-edit-form input {
+.cell-edit-form input,
+.add-row-field input {
     width: 100%;
     min-width: 90px;
     padding: 8px;
     border: 1px solid #e8cbd9;
     border-radius: 6px;
-    font-size: 13px;
 }
 
-.cell-save-btn {
-    padding: 7px 10px;
-    background: #9f2457;
-    color: white;
+.cell-save-btn,
+.delete-row-btn {
+    padding: 8px 12px;
     border: none;
     border-radius: 6px;
     cursor: pointer;
@@ -1394,30 +1193,18 @@ require 'data_management_header.php';
     font-weight: 600;
 }
 
-.cell-save-btn:hover {
-    background: #76183f;
+.cell-save-btn {
+    background: #9f2457;
+    color: white;
 }
 
-.edit-notice {
-    padding: 13px;
-    background: #fff0f6;
-    color: #76183f;
-    border: 1px solid #f0dce6;
-    border-radius: 8px;
-    font-size: 13px;
-    margin-top: 15px;
+.delete-row-btn {
+    background: #c83d63;
+    color: white;
 }
 
-.readonly-notice {
-    padding: 13px;
-    background: #f8f4f6;
-    color: #8a7180;
-    border-radius: 8px;
-    font-size: 13px;
-    margin-top: 15px;
-}
-
-.add-row-card {
+.add-row-card,
+.duplicate-card {
     background: #fff8fb;
     border: 1px solid #f0dce6;
     padding: 22px;
@@ -1425,13 +1212,9 @@ require 'data_management_header.php';
     margin: 20px 0;
 }
 
-.add-row-card h3 {
-    color: #76183f;
-}
-
 .add-row-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
     gap: 15px;
     margin: 20px 0;
 }
@@ -1444,67 +1227,7 @@ require 'data_management_header.php';
 }
 
 .add-row-field input {
-    width: 100%;
     box-sizing: border-box;
-    padding: 11px;
-    border: 1px solid #e8cbd9;
-    border-radius: 8px;
-    font-size: 14px;
-}
-
-.delete-row-form {
-    margin: 0;
-}
-
-.delete-row-btn {
-    padding: 8px 12px;
-    background: #c83d63;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.delete-row-btn:hover {
-    background: #a9274c;
-}
-
-.action-column {
-    min-width: 90px;
-}
-
-.duplicate-card {
-    background: #fff8fb;
-    border: 1px solid #f0dce6;
-    padding: 20px;
-    border-radius: 12px;
-    margin: 20px 0;
-}
-
-.duplicate-card h3 {
-    margin-top: 0;
-    color: #76183f;
-}
-
-.duplicate-card p {
-    color: #8a7180;
-    font-size: 14px;
-}
-
-.duplicate-btn {
-    padding: 11px 18px;
-    background: #9f2457;
-    color: white;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    font-weight: 600;
-}
-
-.duplicate-btn:hover {
-    background: #76183f;
 }
 
 .duplicate-result {
@@ -1513,48 +1236,156 @@ require 'data_management_header.php';
     border-top: 1px solid #f0dce6;
 }
 
-.duplicate-count {
-    color: #c0392b;
-    font-weight: 600;
+.pagination {
+    margin-top: 22px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
 }
 
-.original-row {
-    color: #287a45;
-    font-weight: 600;
+/* AI DATA CLEANING */
+
+.ai-card {
+    background: linear-gradient(135deg,#fff8fb,#fff0f6);
+    border: 1px solid #edc6d8;
+    border-radius: 16px;
+    padding: 25px;
+    margin: 22px 0;
 }
 
-.duplicate-row {
-    color: #c0392b;
-    font-weight: 600;
+.ai-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
 }
 
-.export-btn {
+.ai-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+    background: #9f2457;
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 23px;
+}
+
+.ai-heading h2 {
+    color: #76183f;
+    margin: 0;
+}
+
+.ai-description {
+    color: #8a7180;
+    line-height: 1.6;
+    margin: 15px 0;
+}
+
+.ai-analyse-btn {
     display: inline-block;
     padding: 12px 20px;
     background: #9f2457;
     color: white;
+    border: none;
     border-radius: 8px;
     text-decoration: none;
-    font-weight: 600;
-    font-size: 14px;
-    transition: 0.2s;
+    font-weight: 700;
+    cursor: pointer;
 }
 
-.export-btn:hover {
-    background: #76183f;
+.ai-report {
+    background: white;
+    border: 1px solid #f0dce6;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 20px;
 }
 
-@media (max-width: 650px) {
-    .dataset-stats {
+.ai-score {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+.ai-score-number {
+    font-size: 42px;
+    font-weight: 800;
+    color: #9f2457;
+}
+
+.ai-score-label {
+    color: #8a7180;
+    font-size: 13px;
+}
+
+.ai-metrics {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.ai-metric {
+    background: #fff8fb;
+    border: 1px solid #f0dce6;
+    padding: 15px;
+    border-radius: 10px;
+}
+
+.ai-metric strong {
+    display: block;
+    font-size: 24px;
+    color: #9f2457;
+}
+
+.ai-metric span {
+    color: #8a7180;
+    font-size: 12px;
+}
+
+.ai-suggestion {
+    padding: 13px;
+    border: 1px solid #f0dce6;
+    border-radius: 9px;
+    margin: 10px 0;
+    background: #fff8fb;
+}
+
+.ai-suggestion label {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    cursor: pointer;
+}
+
+.ai-suggestion input {
+    margin-top: 4px;
+    accent-color: #9f2457;
+}
+
+.ai-suggestion strong {
+    color: #76183f;
+}
+
+.ai-note {
+    background: #fff0f6;
+    padding: 13px;
+    border-radius: 8px;
+    color: #76183f;
+    font-size: 13px;
+    margin-top: 15px;
+}
+
+@media(max-width:650px) {
+    .dataset-stats,
+    .ai-metrics {
         grid-template-columns: 1fr;
     }
 
     .view-card {
         padding: 18px;
-    }
-
-    .view-heading h1 {
-        font-size: 24px;
     }
 
     .search-form {
@@ -1568,9 +1399,8 @@ require 'data_management_header.php';
         box-sizing: border-box;
     }
 
-    .search-btn,
-    .reset-btn {
-        text-align: center;
+    .ai-score {
+        align-items: flex-start;
     }
 }
 </style>
@@ -1579,41 +1409,33 @@ require 'data_management_header.php';
 <section class="view-page">
 
     <div class="view-heading">
-
-        <p class="eyebrow">DATA MANAGEMENT</p>
-
-        <h1>View Dataset</h1>
-
+        <p class="eyebrow">DATA MANAGEMENT / DATA PREPARATION</p>
+        <h1>Data Cleaning</h1>
         <p class="muted">
-            View, search, explore and edit your dataset.
+            Analyse, clean and prepare your uploaded dataset by identifying
+            data quality issues, removing duplicate records and correcting
+            inconsistent data before using it for business analytics.
         </p>
-
     </div>
-
 
     <a href="data_upload.php" class="back-btn">
         ← Back to Upload Dataset
     </a>
 
-    <br><br>
-
-
     <?php if ($success): ?>
-
         <div class="view-alert success">
             <?= e($success) ?>
         </div>
-
     <?php endif; ?>
 
-
     <?php if ($error): ?>
-
         <div class="view-alert error">
             <?= e($error) ?>
         </div>
 
     <?php elseif ($dataset): ?>
+
+        <!-- DATASET INFORMATION -->
 
         <div class="view-card">
 
@@ -1646,8 +1468,7 @@ require 'data_management_header.php';
 
             <p>
                 <strong>File Size:</strong>
-                <?= number_format($dataset['file_size'] / 1024, 2) ?>
-                KB
+                <?= number_format($dataset['file_size'] / 1024, 2) ?> KB
             </p>
 
             <p>
@@ -1655,33 +1476,28 @@ require 'data_management_header.php';
                 <?= e($dataset['uploaded_at']) ?>
             </p>
 
-
-            <div style="margin-top: 20px;">
-
+            <div style="margin-top:20px">
                 <a
                     href="export_dataset.php?id=<?= (int)$datasetId ?>"
                     class="export-btn"
                 >
                     ↓ Export Dataset (CSV)
                 </a>
-
             </div>
-
 
             <?php if ($canEdit): ?>
 
                 <div class="edit-notice">
                     <strong>Editable Copy:</strong>
-                    You can edit individual cell values, add new records,
-                    delete records and manage duplicate rows below.
+                    You can edit cells, add records, delete records and manage duplicates.
                 </div>
 
             <?php else: ?>
 
                 <div class="readonly-notice">
                     <strong>Read-only dataset:</strong>
-                    Create an Editable Copy in Data Preparation
-                    before making changes.
+                    Your original dataset will not be modified by AI cleaning.
+                    Cleaning results are saved as a new copy.
                 </div>
 
             <?php endif; ?>
@@ -1689,9 +1505,197 @@ require 'data_management_header.php';
         </div>
 
 
+        <!-- AI DATA CLEANING -->
+
+        <div class="ai-card">
+
+            <div class="ai-heading">
+
+                <div class="ai-icon">✦</div>
+
+                <div>
+                    <h2>Vizzy AI Data Cleaning</h2>
+                    <p class="muted" style="margin:4px 0">
+                        Automatic Data Quality Analysis
+                    </p>
+                </div>
+
+            </div>
+
+            <p class="ai-description">
+                Let Vizzy analyse your dataset and identify potential data
+                quality problems. Review the suggestions and choose which
+                cleaning actions you want to apply.
+            </p>
+
+            <a
+                href="dataset_preview.php?id=<?= (int)$datasetId ?>&ai_analyze=1"
+                class="ai-analyse-btn"
+            >
+                ✦ Analyse Dataset
+            </a>
+
+            <?php if ($aiReport): ?>
+
+                <div class="ai-report">
+
+                    <h3>Data Quality Analysis</h3>
+
+                    <div class="ai-score">
+
+                        <div class="ai-score-number">
+                            <?= (int)$aiReport['score'] ?>%
+                        </div>
+
+                        <div>
+                            <strong>Data Quality Score</strong>
+
+                            <p class="ai-score-label">
+                                Calculated from missing values,
+                                duplicate rows and whitespace issues.
+                            </p>
+                        </div>
+
+                    </div>
+
+                    <div class="ai-metrics">
+
+                        <div class="ai-metric">
+                            <strong>
+                                <?= number_format($aiReport['missing_cells']) ?>
+                            </strong>
+                            <span>Missing Cells</span>
+                        </div>
+
+                        <div class="ai-metric">
+                            <strong>
+                                <?= number_format($aiReport['duplicate_rows']) ?>
+                            </strong>
+                            <span>Duplicate Rows</span>
+                        </div>
+
+                        <div class="ai-metric">
+                            <strong>
+                                <?= number_format($aiReport['whitespace_cells']) ?>
+                            </strong>
+                            <span>Whitespace Issues</span>
+                        </div>
+
+                    </div>
+
+                    <p>
+                        <strong>Records analysed:</strong>
+                        <?= number_format($aiReport['rows']) ?>
+                    </p>
+
+                    <p>
+                        <strong>Columns analysed:</strong>
+                        <?= number_format($aiReport['columns']) ?>
+                    </p>
+
+                    <h3>Cleaning Suggestions</h3>
+
+                    <form method="POST">
+
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="<?= e(csrf_token()) ?>"
+                        >
+
+                        <input
+                            type="hidden"
+                            name="dataset_id"
+                            value="<?= (int)$datasetId ?>"
+                        >
+
+                        <input
+                            type="hidden"
+                            name="action"
+                            value="ai_clean"
+                        >
+
+                        <div class="ai-suggestion">
+
+                            <label>
+
+                                <input
+                                    type="checkbox"
+                                    name="remove_duplicates"
+                                    value="1"
+                                    <?= $aiReport['duplicate_rows'] > 0 ? 'checked' : '' ?>
+                                >
+
+                                <span>
+                                    <strong>Remove Duplicate Rows</strong><br>
+                                    <small>
+                                        Keep the first occurrence and remove
+                                        repeated identical records.
+                                        Detected: <?= (int)$aiReport['duplicate_rows'] ?>
+                                    </small>
+                                </span>
+
+                            </label>
+
+                        </div>
+
+                        <div class="ai-suggestion">
+
+                            <label>
+
+                                <input
+                                    type="checkbox"
+                                    name="trim_whitespace"
+                                    value="1"
+                                    <?= $aiReport['whitespace_cells'] > 0 ? 'checked' : '' ?>
+                                >
+
+                                <span>
+                                    <strong>Trim Extra Spaces</strong><br>
+                                    <small>
+                                        Remove leading and trailing spaces
+                                        and reduce repeated spaces in text.
+                                        Detected: <?= (int)$aiReport['whitespace_cells'] ?>
+                                    </small>
+                                </span>
+
+                            </label>
+
+                        </div>
+
+                        <div class="ai-note">
+                            <strong>Important:</strong>
+                            Missing values are detected and reported,
+                            but they will not be automatically filled.
+                            This prevents Vizzy from inventing data.
+                        </div>
+
+                        <div style="margin-top:20px">
+
+                            <button
+                                type="submit"
+                                class="ai-analyse-btn"
+                                onclick="return confirm('Apply the selected cleaning actions and save the result as a new dataset copy?');"
+                            >
+                                ✦ Apply Cleaning & Save New Copy
+                            </button>
+
+                        </div>
+
+                    </form>
+
+                </div>
+
+            <?php endif; ?>
+
+        </div>
+
+
+        <!-- DATASET RECORDS -->
+
         <div class="view-card">
 
-            <h2>Dataset Records</h2>
+            <h2>Dataset Preview</h2>
 
             <p class="muted">
                 Showing <?= count($previewRows) ?>
@@ -1700,7 +1704,7 @@ require 'data_management_header.php';
             </p>
 
 
-            <!-- FIND AND PREVIEW DUPLICATE ROWS -->
+            <!-- DUPLICATE DETECTION -->
 
             <?php if ($canEdit): ?>
 
@@ -1708,10 +1712,9 @@ require 'data_management_header.php';
 
                     <h3>Find Duplicate Rows</h3>
 
-                    <p>
-                        Scan your dataset to identify duplicate records
-                        before removing them. Vizzy compares all column
-                        values and keeps the first occurrence.
+                    <p class="muted">
+                        Scan your dataset to identify duplicate records.
+                        The first occurrence will be kept.
                     </p>
 
                     <form method="GET">
@@ -1728,15 +1731,11 @@ require 'data_management_header.php';
                             value="1"
                         >
 
-                        <button
-                            type="submit"
-                            class="duplicate-btn"
-                        >
+                        <button type="submit" class="duplicate-btn">
                             Find Duplicate Rows
                         </button>
 
                     </form>
-
 
                     <?php if (isset($_GET['show_duplicates'])): ?>
 
@@ -1746,14 +1745,11 @@ require 'data_management_header.php';
 
                             <?php if (count($duplicateRows) > 0): ?>
 
-                                <p class="duplicate-count">
-                                    <?= count($duplicateRows) ?>
-                                    duplicate row(s) found.
-                                </p>
-
                                 <p>
-                                    Review the records below before removing
-                                    them. The original records will be kept.
+                                    <strong>
+                                        <?= count($duplicateRows) ?>
+                                        duplicate row(s) found.
+                                    </strong>
                                 </p>
 
                                 <div class="table-wrapper">
@@ -1778,20 +1774,18 @@ require 'data_management_header.php';
 
                                                 <tr>
 
-                                                    <td class="duplicate-row">
+                                                    <td>
                                                         <?= (int)$duplicate['row_number'] ?>
                                                     </td>
 
-                                                    <td class="original-row">
+                                                    <td>
                                                         <?= (int)$duplicate['original_row'] ?>
                                                     </td>
 
                                                     <?php foreach ($headers as $index => $header): ?>
-
                                                         <td>
                                                             <?= e($duplicate['values'][$index] ?? '') ?>
                                                         </td>
-
                                                     <?php endforeach; ?>
 
                                                 </tr>
@@ -1804,12 +1798,7 @@ require 'data_management_header.php';
 
                                 </div>
 
-
-                                <form
-                                    method="POST"
-                                    style="margin-top: 20px;"
-                                    onsubmit="return confirm('Are you sure you want to remove <?= count($duplicateRows) ?> duplicate row(s)? The first occurrence of each record will be kept. This action cannot be undone.');"
-                                >
+                                <form method="POST" style="margin-top:20px">
 
                                     <input
                                         type="hidden"
@@ -1832,21 +1821,17 @@ require 'data_management_header.php';
                                     <button
                                         type="submit"
                                         class="delete-row-btn"
+                                        onclick="return confirm('Remove all duplicate rows?');"
                                     >
-                                        Remove <?= count($duplicateRows) ?> Duplicate Row(s)
+                                        Remove Duplicate Rows
                                     </button>
 
                                 </form>
 
                             <?php else: ?>
 
-                                <p style="color: #287a45; font-weight: 600;">
-                                    ✓ No duplicate rows found!
-                                </p>
-
                                 <p>
-                                    Your dataset does not contain any
-                                    duplicate records.
+                                    No duplicate rows found!
                                 </p>
 
                             <?php endif; ?>
@@ -1863,11 +1848,6 @@ require 'data_management_header.php';
                 <div class="add-row-card">
 
                     <h3>+ Add New Row</h3>
-
-                    <p class="muted">
-                        Enter the values below to add a new record
-                        to your dataset.
-                    </p>
 
                     <form method="POST">
 
@@ -1912,10 +1892,7 @@ require 'data_management_header.php';
 
                         </div>
 
-                        <button
-                            type="submit"
-                            class="search-btn"
-                        >
+                        <button type="submit" class="search-btn">
                             + Add New Row
                         </button>
 
@@ -1926,7 +1903,7 @@ require 'data_management_header.php';
             <?php endif; ?>
 
 
-            <!-- SEARCH AND FILTER -->
+            <!-- SEARCH -->
 
             <form method="GET" class="search-form">
 
@@ -1945,10 +1922,7 @@ require 'data_management_header.php';
 
                 <select name="column">
 
-                    <option
-                        value="all"
-                        <?= $selectedColumn === 'all' ? 'selected' : '' ?>
-                    >
+                    <option value="all">
                         All Columns
                     </option>
 
@@ -1986,16 +1960,11 @@ require 'data_management_header.php';
             </p>
 
 
-            <!-- SORT AND ARRANGE DATA -->
+            <!-- SORTING -->
 
             <div class="add-row-card">
 
                 <h3>⇅ Sort & Arrange Data</h3>
-
-                <p class="muted">
-                    Arrange your dataset by selecting a column
-                    and choosing the sorting order.
-                </p>
 
                 <form method="GET" class="search-form">
 
@@ -2019,17 +1988,14 @@ require 'data_management_header.php';
 
                     <select name="sort_by">
 
-                        <option
-                            value="none"
-                            <?= $sortColumn === 'none' ? 'selected' : '' ?>
-                        >
+                        <option value="none">
                             Original Order
                         </option>
 
                         <?php foreach ($headers as $index => $header): ?>
 
                             <option
-                                value="<?= (int)$index ?>"
+                                value="<?= $index ?>"
                                 <?= $sortColumn === (string)$index ? 'selected' : '' ?>
                             >
                                 <?= e($header) ?>
@@ -2039,30 +2005,21 @@ require 'data_management_header.php';
 
                     </select>
 
-
                     <select name="sort_order">
 
-                        <option
-                            value="asc"
-                            <?= $sortOrder === 'asc' ? 'selected' : '' ?>
-                        >
-                            A–Z / Smallest to Largest
+                        <option value="asc" <?= $sortOrder === 'asc' ? 'selected' : '' ?>>
+                            Ascending
                         </option>
 
-                        <option
-                            value="desc"
-                            <?= $sortOrder === 'desc' ? 'selected' : '' ?>
-                        >
-                            Z–A / Largest to Smallest
+                        <option value="desc" <?= $sortOrder === 'desc' ? 'selected' : '' ?>>
+                            Descending
                         </option>
 
                     </select>
 
-
                     <button type="submit" class="search-btn">
                         Apply Sorting
                     </button>
-
 
                     <a
                         href="dataset_preview.php?id=<?= (int)$datasetId ?>"
@@ -2073,28 +2030,10 @@ require 'data_management_header.php';
 
                 </form>
 
-
-                <?php if ($sortColumn !== 'none'): ?>
-
-                    <p class="search-info">
-
-                        Currently sorting by:
-                        <strong>
-                            <?= e($headers[(int)$sortColumn] ?? '') ?>
-                        </strong>
-
-                        (<?= $sortOrder === 'asc'
-                            ? 'Ascending'
-                            : 'Descending' ?>)
-
-                    </p>
-
-                <?php endif; ?>
-
             </div>
 
 
-            <!-- DATASET TABLE -->
+            <!-- DATA TABLE -->
 
             <?php if (count($previewRows) > 0): ?>
 
@@ -2107,17 +2046,11 @@ require 'data_management_header.php';
                             <tr>
 
                                 <?php foreach ($headers as $header): ?>
-
                                     <th><?= e($header) ?></th>
-
                                 <?php endforeach; ?>
 
                                 <?php if ($canEdit): ?>
-
-                                    <th class="action-column">
-                                        Action
-                                    </th>
-
+                                    <th>Action</th>
                                 <?php endif; ?>
 
                             </tr>
@@ -2136,10 +2069,7 @@ require 'data_management_header.php';
 
                                             <?php if ($canEdit): ?>
 
-                                                <form
-                                                    method="POST"
-                                                    class="cell-edit-form"
-                                                >
+                                                <form method="POST" class="cell-edit-form">
 
                                                     <input
                                                         type="hidden"
@@ -2177,10 +2107,7 @@ require 'data_management_header.php';
                                                         value="<?= e($record['values'][$index] ?? '') ?>"
                                                     >
 
-                                                    <button
-                                                        type="submit"
-                                                        class="cell-save-btn"
-                                                    >
+                                                    <button type="submit" class="cell-save-btn">
                                                         Save
                                                     </button>
 
@@ -2197,17 +2124,11 @@ require 'data_management_header.php';
                                     <?php endforeach; ?>
 
 
-                                    <!-- DELETE ROW BUTTON -->
-
                                     <?php if ($canEdit): ?>
 
                                         <td>
 
-                                            <form
-                                                method="POST"
-                                                class="delete-row-form"
-                                                onsubmit="return confirm('Are you sure you want to delete this record? This action cannot be undone.');"
-                                            >
+                                            <form method="POST">
 
                                                 <input
                                                     type="hidden"
@@ -2236,6 +2157,7 @@ require 'data_management_header.php';
                                                 <button
                                                     type="submit"
                                                     class="delete-row-btn"
+                                                    onclick="return confirm('Delete this record?');"
                                                 >
                                                     Delete
                                                 </button>
@@ -2263,21 +2185,6 @@ require 'data_management_header.php';
 
                     <div class="pagination">
 
-                        <?php if ($currentPage > 1): ?>
-
-                            <a
-                                class="page-btn"
-                                href="?<?= e(http_build_query(array_merge(
-                                    $paginationParams,
-                                    ['page' => $currentPage - 1]
-                                ))) ?>"
-                            >
-                                Previous
-                            </a>
-
-                        <?php endif; ?>
-
-
                         <?php for (
                             $page = max(1, $currentPage - 2);
                             $page <= min($totalPages, $currentPage + 2);
@@ -2296,25 +2203,9 @@ require 'data_management_header.php';
 
                         <?php endfor; ?>
 
-
-                        <?php if ($currentPage < $totalPages): ?>
-
-                            <a
-                                class="page-btn"
-                                href="?<?= e(http_build_query(array_merge(
-                                    $paginationParams,
-                                    ['page' => $currentPage + 1]
-                                ))) ?>"
-                            >
-                                Next
-                            </a>
-
-                        <?php endif; ?>
-
                     </div>
 
                 <?php endif; ?>
-
 
             <?php else: ?>
 
@@ -2327,6 +2218,5 @@ require 'data_management_header.php';
     <?php endif; ?>
 
 </section>
-
 
 <?php require 'data_management_footer.php'; ?>
