@@ -393,12 +393,12 @@ input:focus {
 }
 
 .notification-dot {
-  width: 9px;
+  width: 7px;
   height: 9px;
   margin-top: 6px;
   flex: none;
   background: var(--pink);
-  border-radius: 50%;
+  border-radius: 40%;
 }
 
 .notification.read .notification-dot {

@@ -26,6 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require 'partials_header.php';
 ?>
 
+<<<<<<< HEAD
 <link rel="stylesheet" href="styles/login.css">
 
 <style>
@@ -101,6 +102,8 @@ require 'partials_header.php';
 
 </style>
 
+=======
+>>>>>>> 0d84048e6ba0c1f60d6a8f10348f79da011261d9
 <section class="auth-card">
     <p class="eyebrow">WELCOME BACK</p>
     <h1>Log in to VIZZY</h1>

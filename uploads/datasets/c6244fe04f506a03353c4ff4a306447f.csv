@@ -1,0 +1,12 @@
+"sales id",Date,Product,Category,Quantity,"Unit Price","Total Sales",Region
+ORD001,2026-01-05,Laptop,Electronics,2,2300,5000,Johor
+ORD002,2026-01-08,Mouse,Accessories,5,50,250,Selangor
+ORD003,2026-01-12,Keyboard,Accessories,3,120,360,"Kuala Lumpur"
+ORD004,2026-02-03,Monitor,Electronics,2,800,1600,Johor
+ORD005,2026-02-10,Printer,Electronics,1,600,600,Melaka
+ORD006,2026-02-15,Mouse,Accessories,10,50,500,Selangor
+ORD007,2026-03-02,Laptop,Electronics,1,2500,2500,"Kuala Lumpur"
+ORD008,2026-03-10,Keyboard,Accessories,4,120,480,Johor
+ORD009,2026-03-15,Printer,Electronics,2,600,1200,Melaka
+ORD010,2026-03-20,Monitor,Electronics,3,800,2400,Selangor
+ORD011,2026-01-05,Laptop,Electronics,2,2300,5000,Johor

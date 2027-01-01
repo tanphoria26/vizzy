@@ -1,0 +1,31 @@
+﻿Customer_ID,Customer_Name,Registration_Date,State,Gender,Age,Acquisition_Channel,Customer_Type,Total_Orders,Lifetime_Value_RM,Customer_Status
+CUS-2001,Aina Rahman,2026-01-05,Selangor,Female,22,Instagram,New,3,125.0,Active
+CUS-2002,Daniel Lim,2026-01-07,Kuala Lumpur,Male,29,Website,Returning,8,480.0,Active
+CUS-2003,Nur Izzati,2026-01-09,Johor,Female,25,TikTok,New,2,89.9,Active
+CUS-2004,Harith Zain,2026-01-11,Penang,Male,34,Walk-in,Returning,6,310.5,Active
+CUS-2005,Siti Aminah,2026-01-13,Perak,Female,41,Facebook,Returning,11,725.0,Inactive
+CUS-2006,Jason Tan,2026-01-15,Melaka,Male,27,Website,New,1,59.9,Active
+CUS-2007,Farah Nadia,2026-01-17,Sabah,Female,31,Instagram,Returning,7,399.0,Active
+CUS-2008,Amir Hakim,2026-01-19,Kedah,Male,23,TikTok,New,2,110.0,Active
+CUS-2009,Mei Ling,2026-01-21,Selangor,Female,36,Walk-in,Returning,9,640.0,Active
+CUS-2010,Irfan Azmi,2026-01-23,Pahang,Male,30,Facebook,New,1,45.0,Inactive
+CUS-2011,Nadia Yusuf,2026-02-02,Kuala Lumpur,Female,28,Website,Returning,5,285.0,Active
+CUS-2012,Arif Danish,2026-02-04,Johor,Male,24,Instagram,New,3,175.5,Active
+CUS-2013,Priya Kumar,2026-02-06,Penang,Female,32,TikTok,Returning,6,420.0,Active
+CUS-2014,Adam Firdaus,2026-02-08,Perak,Male,39,Walk-in,Returning,10,810.0,Active
+CUS-2015,Hana Sofea,2026-02-10,Selangor,Female,26,Facebook,New,2,99.0,Active
+CUS-2016,Wei Jian,2026-02-12,Sabah,Male,33,Website,Returning,7,515.0,Inactive
+CUS-2017,Balqis Omar,2026-02-14,Melaka,Female,21,Instagram,New,1,69.9,Active
+CUS-2018,Rizal Iskandar,2026-02-16,Kedah,Male,44,Walk-in,Returning,12,950.0,Active
+CUS-2019,Alya Maisarah,2026-03-01,Pahang,Female,29,TikTok,Returning,4,230.0,Active
+CUS-2020,Kevin Wong,2026-03-03,Kuala Lumpur,Male,37,Website,Returning,9,675.0,Active
+CUS-2021,Mira Hani,2026-03-05,Johor,Female,23,Facebook,New,2,115.0,Active
+CUS-2022,Syafiq Roslan,2026-03-07,Penang,Male,31,Instagram,Returning,6,390.0,Inactive
+CUS-2023,Chloe Lee,2026-03-09,Selangor,Female,35,Walk-in,Returning,8,590.0,Active
+CUS-2024,Fatin Nabilah,2026-03-11,Perak,Female,27,TikTok,New,3,160.0,Active
+CUS-2025,Hakim Azhar,2026-03-13,Sabah,Male,40,Website,Returning,10,780.0,Active
+CUS-2026,Samantha Ng,2026-03-15,Melaka,Female,30,Facebook,New,2,130.0,Inactive
+CUS-2027,Danish Haziq,2026-03-17,Kedah,Male,26,Instagram,New,4,220.0,Active
+CUS-2028,Leena Raj,2026-03-19,Pahang,Female,38,Walk-in,Returning,11,860.0,Active
+CUS-2029,Azlan Musa,2026-03-21,Kuala Lumpur,Male,45,TikTok,Returning,7,540.0,Active
+CUS-2030,Qistina Azmi,2026-03-23,Selangor,Female,24,Website,New,3,145.0,Active
