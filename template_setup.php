@@ -60,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 $pageTitle='Create '.$title; require 'partials_header.php';
 ?>
 <link rel="stylesheet" href="assets/dashboard.css">
-<div class="vizzy-shell"><aside class="side-nav"><a class="side-brand" href="dashboard.php">VIZZY<span>.</span></a><div class="side-label">WORKSPACE</div><a class="side-link" href="dashboard.php">⌂ Home</a><a class="side-link" href="my_dashboards.php">▦ My Dashboards</a><a class="side-link active" href="templates.php">▧ Templates</a><a class="side-link" href="upload_dataset.php">⇧ Upload Dataset</a><div class="side-label">ACCOUNT</div><a class="side-link" href="profile.php">◎ My Profile</a><a class="side-link" href="notifications.php">♧ Notifications</a><a class="side-link" href="logout.php">↗ Logout</a></aside>
+<div class="vizzy-shell">
 <main class="dash-main"><div class="dash-topline"><div><span class="crumb">TEMPLATES / SET UP</span><h1>Generate <?=e($title)?></h1><p class="subheading">Upload your spreadsheet and VIZZY will build the dashboard using your data.</p></div><a class="btn-outline" href="templates.php">← All templates</a></div>
 <div class="setup-layout"><section class="upload-panel"><span class="eyebrow"><?=e($category)?> TEMPLATE</span><h2>Make this dashboard yours.</h2><p><?=e($description)?> Select an Excel workbook or CSV file. The first row must contain your column names.</p>
 <?php foreach($errors as $err):?><div class="alert error"><?=e($err)?></div><?php endforeach;?>

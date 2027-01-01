@@ -3,5 +3,5 @@
 return [
     'client_id' => 'PASTE_GOOGLE_CLIENT_ID_HERE',
     'client_secret' => 'PASTE_GOOGLE_CLIENT_SECRET_HERE',
-    'redirect_uri' => 'http://localhost/sheetview/google/callback.php',
+    'redirect_uri' => 'http://localhost/vizzy/google/callback.php',
 ];

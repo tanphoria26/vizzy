@@ -135,6 +135,7 @@ $currentUserInitial = strtoupper(substr($currentUserName, 0, 1));
 ?>
 <!DOCTYPE html>
 <html lang="en">
+    
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -163,6 +164,22 @@ $currentUserInitial = strtoupper(substr($currentUserName, 0, 1));
         .dataset-option { position: relative; z-index: 3; cursor: pointer !important; pointer-events: auto !important; }
         .dataset-option * { cursor: pointer; }
         .dataset-option input[type="radio"] { pointer-events: auto !important; }
+        .analytics-sidebar{position:fixed!important;top:0!important;left:0!important;width:292px!important;height:100vh!important;padding:30px 24px!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;background:#fff!important;border-right:1px solid #f0e9ed!important;overflow-y:auto!important;z-index:99999!important}
+        .analytics-brand{display:flex!important;align-items:center!important;width:100%!important;min-height:100px!important;padding:0 0 22px 8px!important;margin:0 0 35px!important;border-bottom:1px solid #f2e8ed!important}
+        .analytics-brand img{display:block!important;width:195px!important;height:85px!important;object-fit:contain!important}
+        .analytics-nav-label{margin:0 0 16px 15px!important;color:#aaa0a5!important;font-size:10px!important;font-weight:800!important;letter-spacing:2px!important;text-transform:uppercase!important}
+        .analytics-account-label{margin-top:24px!important}
+        .analytics-nav-link{display:flex!important;align-items:center!important;gap:16px!important;width:100%!important;min-height:46px!important;padding:12px 17px!important;margin-bottom:7px!important;border-radius:12px!important;color:#756970!important;font-size:13px!important;font-weight:600!important;text-decoration:none!important}
+        .analytics-nav-icon{display:flex!important;align-items:center!important;justify-content:center!important;width:19px!important;min-width:19px!important;color:#8c7d85!important}
+        .analytics-nav-link:hover,.analytics-nav-link.active{background:#fff0f5!important;color:#9f2457!important}
+        .analytics-nav-link.active{font-weight:700!important}
+        .analytics-nav-link.active .analytics-nav-icon{color:#9f2457!important}
+        .analytics-sidebar-help{margin-top:auto!important;padding:19px!important;background:#fffafb!important;border:1px solid #eadde3!important;border-radius:17px!important}
+        .analytics-sidebar-help strong{display:block!important;margin-bottom:12px!important;color:#382631!important;font-size:14px!important}
+        .analytics-sidebar-help p{margin:0 0 13px!important;color:#92838b!important;font-size:12px!important;line-height:1.7!important}
+        .analytics-sidebar-help a{color:#9f2457!important;font-size:12px!important;font-weight:700!important}
+        .vizzy-main{margin-left:292px!important;width:calc(100% - 292px)!important}
+        @media(max-width:768px){.analytics-sidebar{width:220px!important;transform:translateX(-110%)!important;transition:transform .25s!important}.analytics-sidebar.open{transform:translateX(0)!important}.analytics-brand{min-height:85px!important;margin-bottom:25px!important}.analytics-brand img{width:130px!important;height:70px!important}.vizzy-main{margin-left:0!important;width:100%!important}}
     </style>
 
 </head>
@@ -171,70 +188,22 @@ $currentUserInitial = strtoupper(substr($currentUserName, 0, 1));
 
 <div class="vizzy-layout">
 
-    <!-- SIDEBAR -->
-    <aside class="vizzy-sidebar" id="vizzySidebar">
-        <div class="sidebar-brand">
-            <a href="dashboard.php" class="vizzy-logo">VIZZY<span>.</span></a>
-            <div class="brand-caption">BUSINESS ANALYTICS</div>
-            <button type="button" class="sidebar-close" id="sidebarClose" aria-label="Close navigation">×</button>
-        </div>
-
-        <div class="sidebar-workspace">
-            <div class="workspace-avatar">V</div>
-            <div class="workspace-info">
-                <strong>My Workspace</strong>
-                <small>Personal workspace</small>
-            </div>
-            <span class="workspace-dots">•••</span>
-        </div>
-
-        <div class="sidebar-section-label">WORKSPACE</div>
-
-        <nav class="sidebar-nav">
-            <a href="dashboard.php" class="sidebar-link">
-                <span class="sidebar-icon">⌂</span><span>Overview</span>
-            </a>
-            <a href="data_upload.php" class="sidebar-link">
-                <span class="sidebar-icon">⇧</span><span>Upload Dataset</span>
-            </a>
-            <a href="data_preparation.php" class="sidebar-link">
-                <span class="sidebar-icon">⚙</span><span>Data Preparation</span>
-            </a>
-
-            <div class="sidebar-divider"></div>
-            <div class="sidebar-section-label">DATA TOOLS</div>
-
-            <a href="data_upload.php" class="sidebar-link">
-                <span class="sidebar-icon">▤</span><span>My Datasets</span>
-            </a>
-            <a href="data_preparation.php" class="sidebar-link">
-                <span class="sidebar-icon">✣</span><span>Clean &amp; Prepare</span>
-            </a>
-            <a href="create_dashboard.php" class="sidebar-link active">
-                <span class="sidebar-icon">▥</span><span>Dashboard Builder</span>
-                <span class="active-indicator"></span>
-            </a>
-            <a href="my_dashboards.php" class="sidebar-link">
-                <span class="sidebar-icon">▦</span><span>My Dashboards</span>
-            </a>
-        </nav>
-
-        <div class="sidebar-bottom">
-            <div class="sidebar-help">
-                <div class="help-icon">✦</div>
-                <strong>Need some help?</strong>
-                <p>Build meaningful insights from your business data.</p>
-            </div>
-
-            <a href="profile.php" class="sidebar-profile">
-                <div class="profile-avatar"><?= e($currentUserInitial) ?></div>
-                <div class="profile-info">
-                    <strong><?= e($currentUserName) ?></strong>
-                    <small>Account settings</small>
-                </div>
-                <span class="profile-arrow">›</span>
-            </a>
-        </div>
+    <!-- STANDARD VIZZY SIDEBAR -->
+    <aside class="analytics-sidebar" id="vizzySidebar" aria-label="Main navigation">
+        <a class="analytics-brand" href="dashboard.php"><img src="vizzy-logo.jpeg" alt="VIZZY"></a>
+        <div class="analytics-nav-label">WORKSPACE</div>
+        <a class="analytics-nav-link" href="dashboard.php"><span class="analytics-nav-icon">⌂</span>Home</a>
+        <a class="analytics-nav-link" href="my_dashboards.php"><span class="analytics-nav-icon">▦</span>My Dashboard</a>
+        <a class="analytics-nav-link" href="data_upload.php"><span class="analytics-nav-icon">⇧</span>Upload Dataset</a>
+        <a class="analytics-nav-link" href="data_preparation.php"><span class="analytics-nav-icon">⚙</span>Data Preparation</a>
+        <a class="analytics-nav-link active" href="create_dashboard.php"><span class="analytics-nav-icon">✎</span>Create Dashboard</a>
+        <a class="analytics-nav-link" href="analytics.php"><span class="analytics-nav-icon">▥</span>Analytics</a>
+        <a class="analytics-nav-link" href="sheetview.php"><span class="analytics-nav-icon">▦</span>Google Sheets</a>
+        <div class="analytics-nav-label analytics-account-label">ACCOUNT</div>
+        <a class="analytics-nav-link" href="profile.php"><span class="analytics-nav-icon">◎</span>My Profile</a>
+        <a class="analytics-nav-link" href="notifications.php"><span class="analytics-nav-icon">♧</span>Notifications</a>
+        <a class="analytics-nav-link" href="logout.php"><span class="analytics-nav-icon">↗</span>Logout</a>
+        <div class="analytics-sidebar-help"><strong>Need a hand?</strong><p>Build clear insights from your business data.</p><a href="templates.php">Explore templates →</a></div>
     </aside>
 
     <div class="sidebar-overlay" id="sidebarOverlay"></div>

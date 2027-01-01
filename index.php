@@ -13,16 +13,21 @@ $csrf = csrf_token();
 </head>
 <body data-google-connected="<?= !empty($_SESSION['sheetview_google_token']) ? '1' : '0' ?>">
 <div class="vizzy-shell">
-<aside class="side-nav" aria-label="Main navigation">
-  <a class="side-brand" href="#home" aria-label="Vizzy home"><img src="assets/vizzy-logo.webp" alt="Vizzy Business Analytics"></a>
-  <div class="side-label">WORKSPACE</div>
-  <a class="side-link active" href="#home"><span>⌂</span> Overview</a>
-  <a class="side-link" href="#import"><span>＋</span> Import data</a>
-  <a class="side-link" href="#dashboardView"><span>▥</span> Analytics</a>
-  <div class="side-label">DISCOVER</div>
-  <a class="side-link" href="#features"><span>✦</span> Features</a>
-  <a class="side-link" href="#how"><span>ⓘ</span> How it works</a>
-  <div class="side-help"><strong>Need a hand?</strong><p>Import a spreadsheet and let Vizzy turn your data into useful insights.</p><a href="#import">Start analysing →</a></div>
+<aside class="analytics-sidebar" aria-label="Main navigation">
+  <a class="analytics-brand" href="dashboard.php" aria-label="Vizzy home"><img src="vizzy-logo.jpeg" alt="VIZZY"></a>
+  <div class="analytics-nav-label">WORKSPACE</div>
+  <a class="analytics-nav-link" href="dashboard.php"><span class="analytics-nav-icon">⌂</span>Home</a>
+  <a class="analytics-nav-link" href="my_dashboards.php"><span class="analytics-nav-icon">▦</span>My Dashboard</a>
+  <a class="analytics-nav-link" href="data_upload.php"><span class="analytics-nav-icon">⇧</span>Upload Dataset</a>
+  <a class="analytics-nav-link" href="data_preparation.php"><span class="analytics-nav-icon">⚙</span>Data Preparation</a>
+  <a class="analytics-nav-link" href="create_dashboard.php"><span class="analytics-nav-icon">✎</span>Create Dashboard</a>
+  <a class="analytics-nav-link" href="analytics.php"><span class="analytics-nav-icon">▥</span>Analytics</a>
+  <a class="analytics-nav-link active" href="sheetview.php"><span class="analytics-nav-icon">▦</span>Google Sheets</a>
+  <div class="analytics-nav-label analytics-account-label">ACCOUNT</div>
+  <a class="analytics-nav-link" href="profile.php"><span class="analytics-nav-icon">◎</span>My Profile</a>
+  <a class="analytics-nav-link" href="notifications.php"><span class="analytics-nav-icon">♧</span>Notifications</a>
+  <a class="analytics-nav-link" href="logout.php"><span class="analytics-nav-icon">↗</span>Logout</a>
+  <div class="analytics-sidebar-help"><strong>Need a hand?</strong><p>Build clear insights from your business data.</p><a href="templates.php">Explore templates →</a></div>
 </aside>
 <div class="app-main">
 <main id="home" class="dash-main">
