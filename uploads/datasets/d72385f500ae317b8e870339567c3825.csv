@@ -1,0 +1,11 @@
+﻿Order ID,Date,Product,Category,Quantity,Unit Price,Total Sales,Region
+ORD101,2026-04-02,Laptop,Electronics,2,2500,5000,Johor
+ORD102,2026-04-04,Mouse,Accessories,8,50,400,Selangor
+ORD103,2026-04-07,Keyboard,Accessories,4,120,480,Kuala Lumpur
+ORD104,2026-04-10,Monitor,Electronics,3,800,2400,Johor
+ORD105,2026-04-13,Printer,Electronics,1,600,600,Melaka
+ORD106,2026-04-16,Mouse,Accessories,12,50,600,Selangor
+ORD107,2026-04-19,Laptop,Electronics,1,2500,2500,Kuala Lumpur
+ORD108,2026-04-22,Printer,Electronics,2,600,1200,Melaka
+ORD109,2026-04-25,Monitor,Electronics,2,800,1600,Selangor
+ORD110,2026-04-28,Keyboard,Accessories,5,120,600,Johor

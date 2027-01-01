@@ -1,4 +1,3 @@
-
 <?php
 require_once 'config.php';
 
@@ -120,10 +119,6 @@ require 'partials_header.php';
                     Bring your sales records, product performance
                     and revenue data together in one place.
                 </p>
-
-                <a class="welcome-link" href="templates.php">
-                    Start with a template <span>→</span>
-                </a>
 
             </div>
 

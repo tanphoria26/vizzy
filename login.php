@@ -25,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 require 'partials_header.php';
 ?>
+
 <section class="auth-card">
     <p class="eyebrow">WELCOME BACK</p>
     <h1>Log in to VIZZY</h1>

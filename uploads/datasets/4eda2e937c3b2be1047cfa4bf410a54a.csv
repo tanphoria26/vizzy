@@ -1,0 +1,61 @@
+Date,"Order ID",Product,Category,"Units Sold","Unit Price (RM)","Revenue (RM)","Payment Method",Region,Sales
+2026-01-02,VZ-0026,"Leather Wallet",Accessories,3,59.0,177.0,E-wallet,Penang,Website
+2026-01-04,VZ-0021,"Canvas Tote",Accessories,3,26.91,80.73,E-wallet,"Kuala Lumpur",Website
+2026-01-08,VZ-0047,"Classic Tee",Apparel,5,35.91,179.55,"Online Banking",Johor,Website
+2026-01-09,VZ-0009,"Running Sneakers",Footwear,1,159.0,159.0,"Online Banking",Selangor,Marketplace
+2026-01-10,VZ-0013,"Canvas Tote",Accessories,3,29.9,89.7,E-wallet,"Kuala Lumpur",Marketplace
+2026-01-10,VZ-0041,"Linen Shirt",Apparel,3,84.55,253.65,E-wallet,"Kuala Lumpur",Marketplace
+2026-01-10,VZ-0042,"Everyday Sandals",Footwear,2,79.0,158.0,"Online Banking","Kuala Lumpur",Website
+2026-01-10,VZ-0059,"Leather Wallet",Accessories,5,53.1,265.5,Cash,Penang,Website
+2026-01-13,VZ-0027,"Canvas Tote",Accessories,1,29.9,29.9,Cash,"Kuala Lumpur",In-store
+2026-01-16,VZ-0029,"Canvas Tote",Accessories,1,28.4,28.4,E-wallet,"Kuala Lumpur",Marketplace
+2026-01-16,VZ-0056,"Leather Wallet",Accessories,2,59.0,118.0,"Online Banking",Johor,In-store
+2026-01-20,VZ-0043,"Running Sneakers",Footwear,4,159.0,636.0,Card,Penang,Website
+2026-01-21,VZ-0016,"Running Sneakers",Footwear,3,159.0,477.0,E-wallet,"Kuala Lumpur",Marketplace
+2026-01-22,VZ-0038,"Linen Shirt",Apparel,5,89.0,445.0,Card,Selangor,Website
+2026-01-25,VZ-0024,"Linen Shirt",Apparel,5,89.0,445.0,Card,Johor,Website
+2026-01-25,VZ-0040,"Baseball Cap",Accessories,3,31.5,94.5,"Online Banking","Kuala Lumpur",Marketplace
+2026-01-27,VZ-0028,"Baseball Cap",Accessories,3,31.5,94.5,Cash,"Kuala Lumpur",Website
+2026-01-27,VZ-0049,"Everyday Sandals",Footwear,2,79.0,158.0,"Online Banking",Selangor,In-store
+2026-01-28,VZ-0015,"Leather Wallet",Accessories,2,59.0,118.0,Cash,Melaka,Website
+2026-01-28,VZ-0020,"Baseball Cap",Accessories,1,33.25,33.25,Card,Johor,Website
+2026-01-28,VZ-0045,"Leather Wallet",Accessories,2,59.0,118.0,"Online Banking",Johor,Website
+2026-02-01,VZ-0002,"Leather Wallet",Accessories,1,59.0,59.0,E-wallet,Johor,Website
+2026-02-03,VZ-0018,"Canvas Tote",Accessories,2,26.91,53.82,Card,Penang,In-store
+2026-02-03,VZ-0030,"Classic Tee",Apparel,2,35.91,71.82,"Online Banking",Penang,Website
+2026-02-04,VZ-0011,"Linen Shirt",Apparel,5,80.1,400.5,"Online Banking","Kuala Lumpur",In-store
+2026-02-04,VZ-0012,"Running Sneakers",Footwear,1,151.05,151.05,E-wallet,"Kuala Lumpur",Marketplace
+2026-02-07,VZ-0001,"Everyday Sandals",Footwear,3,79.0,237.0,Card,Melaka,Marketplace
+2026-02-10,VZ-0037,"Straight Jeans",Apparel,5,107.1,535.5,E-wallet,Penang,Website
+2026-02-11,VZ-0032,"Classic Tee",Apparel,3,39.9,119.7,Cash,Penang,In-store
+2026-02-13,VZ-0006,"Straight Jeans",Apparel,4,107.1,428.4,Cash,Johor,Website
+2026-02-14,VZ-0010,"Straight Jeans",Apparel,3,119.0,357.0,"Online Banking",Selangor,Website
+2026-02-15,VZ-0023,"Canvas Tote",Accessories,3,28.4,85.2,E-wallet,Melaka,In-store
+2026-02-19,VZ-0036,"Everyday Sandals",Footwear,4,71.1,284.4,Card,Melaka,In-store
+2026-02-19,VZ-0053,"Running Sneakers",Footwear,2,159.0,318.0,Card,Selangor,Website
+2026-02-21,VZ-0046,"Leather Wallet",Accessories,1,59.0,59.0,Card,Penang,In-store
+2026-02-22,VZ-0005,"Linen Shirt",Apparel,1,89.0,89.0,Cash,Melaka,Website
+2026-02-22,VZ-0054,"Classic Tee",Apparel,4,39.9,159.6,E-wallet,"Kuala Lumpur",In-store
+2026-02-26,VZ-0033,"Canvas Tote",Accessories,4,29.9,119.6,Cash,Penang,In-store
+2026-02-26,VZ-0051,"Straight Jeans",Apparel,5,113.05,565.25,Cash,Selangor,In-store
+2026-03-02,VZ-0055,"Baseball Cap",Accessories,1,35.0,35.0,Card,Selangor,In-store
+2026-03-03,VZ-0007,"Classic Tee",Apparel,3,39.9,119.7,"Online Banking",Melaka,In-store
+2026-03-03,VZ-0017,"Leather Wallet",Accessories,3,56.05,168.15,Cash,Melaka,In-store
+2026-03-04,VZ-0019,"Baseball Cap",Accessories,5,33.25,166.25,Card,Melaka,Website
+2026-03-06,VZ-0039,"Running Sneakers",Footwear,5,151.05,755.25,Card,Penang,In-store
+2026-03-06,VZ-0060,"Running Sneakers",Footwear,4,159.0,636.0,Cash,"Kuala Lumpur",Website
+2026-03-07,VZ-0044,"Everyday Sandals",Footwear,3,71.1,213.3,Card,Johor,In-store
+2026-03-09,VZ-0031,"Everyday Sandals",Footwear,4,79.0,316.0,"Online Banking","Kuala Lumpur",Marketplace
+2026-03-10,VZ-0025,"Baseball Cap",Accessories,5,35.0,175.0,E-wallet,Johor,In-store
+2026-03-12,VZ-0003,"Running Sneakers",Footwear,4,159.0,636.0,Cash,Selangor,In-store
+2026-03-13,VZ-0008,"Everyday Sandals",Footwear,2,79.0,158.0,Card,Selangor,Marketplace
+2026-03-14,VZ-0058,"Everyday Sandals",Footwear,5,79.0,395.0,Cash,"Kuala Lumpur",Marketplace
+2026-03-15,VZ-0035,"Straight Jeans",Apparel,2,107.1,214.2,Card,Penang,In-store
+2026-03-17,VZ-0014,"Straight Jeans",Apparel,4,113.05,452.2,E-wallet,Selangor,In-store
+2026-03-20,VZ-0022,"Straight Jeans",Apparel,5,119.0,595.0,"Online Banking",Penang,In-store
+2026-03-24,VZ-0057,"Linen Shirt",Apparel,3,80.1,240.3,"Online Banking",Melaka,Website
+2026-03-26,VZ-0050,"Everyday Sandals",Footwear,1,75.05,75.05,Card,Penang,Marketplace
+2026-03-29,VZ-0004,"Straight Jeans",Apparel,5,107.1,535.5,Card,Penang,Marketplace
+2026-03-29,VZ-0034,"Linen Shirt",Apparel,4,89.0,356.0,Card,Johor,Website
+2026-03-29,VZ-0052,"Everyday Sandals",Footwear,4,79.0,316.0,E-wallet,Johor,Website
+2026-03-30,VZ-0048,"Everyday Sandals",Footwear,5,79.0,395.0,"Online Banking",Johor,In-store

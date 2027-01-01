@@ -1,0 +1,31 @@
+﻿Order ID,Date,Product,Category,Quantity,Unit Price,Total Sales,Region,Payment Method,Customer Type
+ORD2001,2026-01-03,Iced Latte,Beverages,3,12.0,36.0,Kuala Lumpur,Card,Returning
+ORD2002,2026-01-04,Chicken Sandwich,Food,2,16.5,33.0,Selangor,Cash,New
+ORD2003,2026-01-05,Blueberry Muffin,Bakery,5,8.0,40.0,Penang,E-Wallet,Returning
+ORD2004,2026-01-06,Matcha Latte,Beverages,4,14.0,56.0,Johor,Card,New
+ORD2005,2026-01-07,Pasta Alfredo,Food,2,22.0,44.0,Kuala Lumpur,E-Wallet,Returning
+ORD2006,2026-01-08,Chocolate Brownie,Bakery,6,7.5,45.0,Selangor,Cash,New
+ORD2007,2026-01-09,Orange Juice,Beverages,3,10.0,30.0,Penang,Card,Returning
+ORD2008,2026-01-10,Tuna Wrap,Food,4,15.0,60.0,Johor,E-Wallet,New
+ORD2009,2026-01-11,Butter Croissant,Bakery,5,6.5,32.5,Kuala Lumpur,Cash,Returning
+ORD2010,2026-01-12,Caramel Macchiato,Beverages,2,15.0,30.0,Selangor,Card,New
+ORD2011,2026-01-13,Beef Lasagna,Food,3,24.0,72.0,Penang,E-Wallet,Returning
+ORD2012,2026-01-14,Banana Cake,Bakery,4,9.0,36.0,Johor,Cash,New
+ORD2013,2026-01-15,Hot Chocolate,Beverages,5,11.0,55.0,Kuala Lumpur,Card,Returning
+ORD2014,2026-01-16,Mushroom Soup,Food,3,13.5,40.5,Selangor,E-Wallet,New
+ORD2015,2026-01-17,Cinnamon Roll,Bakery,6,8.5,51.0,Penang,Cash,Returning
+ORD2016,2026-01-18,Strawberry Smoothie,Beverages,2,13.0,26.0,Johor,Card,New
+ORD2017,2026-01-19,Grilled Chicken Bowl,Food,4,21.0,84.0,Kuala Lumpur,E-Wallet,Returning
+ORD2018,2026-01-20,Almond Danish,Bakery,3,9.5,28.5,Selangor,Cash,New
+ORD2019,2026-01-21,Lemon Tea,Beverages,7,8.0,56.0,Penang,Card,Returning
+ORD2020,2026-01-22,Margherita Pizza,Food,2,25.0,50.0,Johor,E-Wallet,New
+ORD2021,2026-01-23,Red Velvet Slice,Bakery,5,10.0,50.0,Kuala Lumpur,Cash,Returning
+ORD2022,2026-01-24,Vanilla Milkshake,Beverages,3,12.5,37.5,Selangor,Card,New
+ORD2023,2026-01-25,Fish and Chips,Food,2,23.0,46.0,Penang,E-Wallet,Returning
+ORD2024,2026-01-26,Garlic Bread,Bakery,8,5.0,40.0,Johor,Cash,New
+ORD2025,2026-01-27,Americano,Beverages,6,9.0,54.0,Kuala Lumpur,Card,Returning
+ORD2026,2026-01-28,Teriyaki Chicken Rice,Food,3,19.5,58.5,Selangor,E-Wallet,New
+ORD2027,2026-01-29,Apple Pie,Bakery,4,8.5,34.0,Penang,Cash,Returning
+ORD2028,2026-01-30,Mango Smoothie,Beverages,5,13.5,67.5,Johor,Card,New
+ORD2029,2026-01-31,Pesto Pasta,Food,3,20.0,60.0,Kuala Lumpur,E-Wallet,Returning
+ORD2030,2026-02-01,Chocolate Chip Cookie,Bakery,10,4.5,45.0,Selangor,Cash,New
