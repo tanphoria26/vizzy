@@ -1,0 +1,21 @@
+﻿Employee_ID,Employee_Name,Department,Position,Monthly_Salary_RM,Years_of_Service,Employment_Status
+EMP001,Aina Rahman,Human Resources,Executive,4200,3,Active
+EMP002,Daniel Lee,Information Technology,Developer,5800,5,Active
+EMP003,Siti Aminah,Finance,Accountant,4600,4,Active
+EMP004,Amir Hakim,Marketing,Marketing Officer,3900,2,Active
+EMP005,Priya Nair,Operations,Coordinator,4100,3,Active
+EMP006,Jason Tan,Information Technology,System Analyst,6200,6,Active
+EMP007,Nur Izzah,Human Resources,Assistant,3300,1,Active
+EMP008,Farid Ismail,Finance,Senior Accountant,5400,7,Active
+EMP009,Mei Ling,Marketing,Designer,4300,4,Active
+EMP010,Hafiz Zulkifli,Operations,Supervisor,5000,5,Active
+EMP011,Kavitha Raj,Finance,Finance Executive,4400,3,Active
+EMP012,Adam Firdaus,Information Technology,IT Support,3600,2,Active
+EMP013,Sofia Wong,Marketing,Marketing Manager,6800,8,Active
+EMP014,Irfan Malik,Operations,Operations Executive,3900,2,On Leave
+EMP015,Nadia Yusuf,Human Resources,HR Manager,6500,9,Active
+EMP016,Ravi Kumar,Information Technology,Developer,5700,4,Active
+EMP017,Hana Abdullah,Finance,Finance Assistant,3400,1,Resigned
+EMP018,Ethan Lim,Operations,Logistics Officer,3800,2,Active
+EMP019,Aqilah Omar,Marketing,Content Executive,4000,3,Active
+EMP020,Marcus Goh,Information Technology,IT Manager,7800,10,Active

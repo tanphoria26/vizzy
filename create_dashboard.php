@@ -320,13 +320,18 @@ $navItems = [
            VIZZY SIDEBAR
         ========================================= */
 
-        .side-nav {
-            box-sizing: border-box;
-            display: flex;
-            flex-direction: column;
-            background: #ffffff;
-            border-right: 1px solid #f0e9ed;
-        }
+       .side-nav {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+
+    width: 300px !important;
+    min-width: 300px !important;
+    flex: 0 0 300px !important;
+
+    background: #ffffff;
+    border-right: 1px solid #f0e9ed;
+}
 
         /* =========================================
            VIZZY LOGO - MATCH OTHER PAGES

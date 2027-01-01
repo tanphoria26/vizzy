@@ -1,0 +1,21 @@
+﻿Product_ID,Product_Name,Category,Stock_Quantity,Selling_Price_RM,Cost_Price_RM,Warehouse
+PRD001,Laptop,Electronics,18,3200,2500,Kuala Lumpur
+PRD002,Wireless Mouse,Accessories,75,55,25,Selangor
+PRD003,Office Chair,Furniture,22,480,300,Johor
+PRD004,Monitor,Electronics,31,650,470,Penang
+PRD005,Keyboard,Accessories,60,120,65,Kuala Lumpur
+PRD006,Desk,Furniture,14,720,500,Selangor
+PRD007,Printer,Electronics,9,890,650,Johor
+PRD008,USB Drive,Accessories,110,35,15,Penang
+PRD009,Filing Cabinet,Furniture,7,550,390,Kuala Lumpur
+PRD010,Webcam,Electronics,26,210,130,Selangor
+PRD011,Headset,Accessories,42,160,95,Johor
+PRD012,Bookshelf,Furniture,11,390,250,Penang
+PRD013,Tablet,Electronics,16,1800,1350,Kuala Lumpur
+PRD014,Laptop Stand,Accessories,48,85,42,Selangor
+PRD015,Meeting Table,Furniture,5,1250,900,Johor
+PRD016,Router,Electronics,13,420,290,Penang
+PRD017,HDMI Cable,Accessories,95,28,10,Kuala Lumpur
+PRD018,Drawer Unit,Furniture,19,310,190,Selangor
+PRD019,External Drive,Electronics,21,380,260,Johor
+PRD020,Microphone,Accessories,17,240,150,Penang
