@@ -1,471 +1,1663 @@
 
 <?php
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 
 $user = require_login($pdo);
 $pageTitle = 'Analytics';
 
-// TEMPORARY SAMPLE DATA
-$sales = [
-    ['amount' => 4500, 'status' => 'Completed', 'date' => '2026-07-10', 'category' => 'Food'],
-    ['amount' => 3200, 'status' => 'Completed', 'date' => '2026-08-15', 'category' => 'Drinks'],
-    ['amount' => 2800, 'status' => 'Completed', 'date' => '2026-09-12', 'category' => 'Clothing'],
-    ['amount' => 1500, 'status' => 'Pending', 'date' => '2026-10-08', 'category' => 'Food'],
-    ['amount' => 5200, 'status' => 'Completed', 'date' => '2026-11-18', 'category' => 'Food'],
-    ['amount' => 4100, 'status' => 'Completed', 'date' => '2026-12-05', 'category' => 'Drinks'],
-    ['amount' => 1800, 'status' => 'Cancelled', 'date' => '2026-12-12', 'category' => 'Clothing'],
-    ['amount' => 4600, 'status' => 'Completed', 'date' => '2026-07-22', 'category' => 'Household']
-];
+/*
+|--------------------------------------------------------------------------
+| HELPER FUNCTIONS
+|--------------------------------------------------------------------------
+*/
 
-$products = [
-    ['name' => 'Product A', 'stock' => 5, 'sold' => 120, 'category' => 'Food'],
-    ['name' => 'Product B', 'stock' => 25, 'sold' => 90, 'category' => 'Drinks'],
-    ['name' => 'Product C', 'stock' => 8, 'sold' => 75, 'category' => 'Clothing'],
-    ['name' => 'Product D', 'stock' => 40, 'sold' => 60, 'category' => 'Household'],
-    ['name' => 'Product E', 'stock' => 3, 'sold' => 45, 'category' => 'Food'],
-    ['name' => 'Product F', 'stock' => 18, 'sold' => 35, 'category' => 'Drinks'],
-    ['name' => 'Product G', 'stock' => 12, 'sold' => 25, 'category' => 'Clothing']
-];
-
-$categories = ['Food', 'Drinks', 'Clothing', 'Household'];
-
-// FILTER VALUES
-$startDate = $_GET['start_date'] ?? '';
-$endDate = $_GET['end_date'] ?? '';
-$selectedCategory = $_GET['category'] ?? '';
-
-function validAnalyticsDate($date)
+function analyticsNormalizeColumn($value)
 {
-    if ($date === '') {
-        return true;
+    $value = strtolower(trim((string)$value));
+    return preg_replace('/[^a-z0-9]/', '', $value);
+}
+
+function analyticsFindColumn(array $headers, array $keywords)
+{
+    $normalizedHeaders = [];
+
+    foreach ($headers as $index => $header) {
+        $normalizedHeaders[$index] = analyticsNormalizeColumn($header);
     }
 
-    $parsed = DateTime::createFromFormat('Y-m-d', $date);
+    foreach ($keywords as $keyword) {
+        $keyword = analyticsNormalizeColumn($keyword);
 
-    return $parsed && $parsed->format('Y-m-d') === $date;
-}
-
-if (!validAnalyticsDate($startDate)) {
-    $startDate = '';
-}
-
-if (!validAnalyticsDate($endDate)) {
-    $endDate = '';
-}
-
-if (!in_array($selectedCategory, $categories, true)) {
-    $selectedCategory = '';
-}
-
-$filterError = '';
-
-if ($startDate !== '' && $endDate !== '' && $startDate > $endDate) {
-    $filterError = 'Start date cannot be later than end date.';
-    $startDate = '';
-    $endDate = '';
-}
-
-// APPLY SALES FILTERS
-$filteredSales = array_values(array_filter($sales, function ($sale) use (
-    $startDate,
-    $endDate,
-    $selectedCategory
-) {
-    if ($startDate !== '' && $sale['date'] < $startDate) {
-        return false;
+        foreach ($normalizedHeaders as $index => $header) {
+            if ($header === $keyword) {
+                return $index;
+            }
+        }
     }
 
-    if ($endDate !== '' && $sale['date'] > $endDate) {
-        return false;
+    foreach ($keywords as $keyword) {
+        $keyword = analyticsNormalizeColumn($keyword);
+
+        foreach ($normalizedHeaders as $index => $header) {
+            if ($keyword !== '' && strpos($header, $keyword) !== false) {
+                return $index;
+            }
+        }
     }
 
-    if ($selectedCategory !== '' && $sale['category'] !== $selectedCategory) {
-        return false;
+    return null;
+}
+
+function analyticsNumber($value)
+{
+    if (is_numeric($value)) {
+        return (float)$value;
     }
 
-    return true;
-}));
+    $value = preg_replace('/[^0-9.\-]/', '', (string)$value);
 
-$completedSales = array_values(array_filter($filteredSales, function ($sale) {
-    return $sale['status'] === 'Completed';
-}));
-
-// STATISTICS
-$totalRevenue = array_sum(array_column($completedSales, 'amount'));
-$totalSales = count($completedSales);
-$averageSales = $totalSales > 0 ? $totalRevenue / $totalSales : 0;
-
-// PRODUCT INFORMATION
-$filteredProducts = array_values(array_filter($products, function ($product) use ($selectedCategory) {
-    return $selectedCategory === '' || $product['category'] === $selectedCategory;
-}));
-
-$totalProducts = count($filteredProducts);
-
-$lowStockProducts = array_values(array_filter($filteredProducts, function ($product) {
-    return $product['stock'] <= 10;
-}));
-
-$totalLowStock = count($lowStockProducts);
-
-// PRODUCT INSIGHTS
-$bestProduct = null;
-$lowestProduct = null;
-
-if (!empty($filteredProducts)) {
-    $sortedProducts = $filteredProducts;
-
-    usort($sortedProducts, function ($a, $b) {
-        return $b['sold'] <=> $a['sold'];
-    });
-
-    $bestProduct = $sortedProducts[0];
-    $lowestProduct = $sortedProducts[count($sortedProducts) - 1];
+    return is_numeric($value) ? (float)$value : 0;
 }
 
-// CATEGORY REVENUE
-$categoryRevenue = [];
-
-foreach ($completedSales as $sale) {
-    $category = $sale['category'];
-
-    if (!isset($categoryRevenue[$category])) {
-        $categoryRevenue[$category] = 0;
+function analyticsReadCsv($filePath)
+{
+    if (!is_file($filePath) || !is_readable($filePath)) {
+        return null;
     }
 
-    $categoryRevenue[$category] += $sale['amount'];
+    $handle = fopen($filePath, 'r');
+
+    if (!$handle) {
+        return null;
+    }
+
+    $headers = fgetcsv($handle);
+
+    if (!is_array($headers)) {
+        fclose($handle);
+        return null;
+    }
+
+    if (isset($headers[0])) {
+        $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$headers[0]);
+    }
+
+    $headers = array_map(
+        fn($header) => trim((string)$header),
+        $headers
+    );
+
+    $rows = [];
+
+    while (($row = fgetcsv($handle)) !== false) {
+        if (count(array_filter($row, fn($value) => trim((string)$value) !== '')) === 0) {
+            continue;
+        }
+
+        $rows[] = array_slice(
+            array_pad($row, count($headers), ''),
+            0,
+            count($headers)
+        );
+    }
+
+    fclose($handle);
+
+    return [
+        'headers' => $headers,
+        'rows' => $rows
+    ];
 }
 
-$topCategory = null;
-$lowestCategory = null;
+function analyticsReadJson($json)
+{
+    $content = json_decode($json ?? '', true);
 
-if (!empty($categoryRevenue)) {
-    arsort($categoryRevenue);
-    $topCategory = array_key_first($categoryRevenue);
+    if (
+        !is_array($content) ||
+        !isset($content['headers'], $content['rows']) ||
+        !is_array($content['headers']) ||
+        !is_array($content['rows'])
+    ) {
+        return null;
+    }
 
-    $ascendingCategories = $categoryRevenue;
-    asort($ascendingCategories);
-    $lowestCategory = array_key_first($ascendingCategories);
+    return [
+        'headers' => array_values($content['headers']),
+        'rows' => $content['rows']
+    ];
 }
 
-// MONTHLY REVENUE
+function analyticsDate($value)
+{
+    $timestamp = strtotime((string)$value);
+
+    return $timestamp !== false ? $timestamp : null;
+}
+
+function analyticsMoney($amount)
+{
+    return 'RM' . number_format((float)$amount, 2);
+}
+
+function analyticsCell($row, $index)
+{
+    if ($index === null) {
+        return '';
+    }
+
+    if (is_array($row)) {
+        return $row[$index] ?? '';
+    }
+
+    return '';
+}
+
+/*
+|--------------------------------------------------------------------------
+| GET DATASETS
+|--------------------------------------------------------------------------
+*/
+
+$stmt = $pdo->prepare("
+    SELECT *
+    FROM datasets
+    WHERE user_id = ?
+    ORDER BY created_at DESC
+");
+
+$stmt->execute([$user['id']]);
+$datasets = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+/*
+|--------------------------------------------------------------------------
+| SELECT DATASET
+|--------------------------------------------------------------------------
+*/
+
+$selectedDatasetId = (int)($_GET['dataset_id'] ?? 0);
+$selectedDataset = null;
+
+foreach ($datasets as $dataset) {
+    if ((int)$dataset['id'] === $selectedDatasetId) {
+        $selectedDataset = $dataset;
+        break;
+    }
+}
+
+if (!$selectedDataset && !empty($datasets)) {
+    $selectedDataset = $datasets[0];
+    $selectedDatasetId = (int)$selectedDataset['id'];
+}
+
+/*
+|--------------------------------------------------------------------------
+| LOAD DATASET
+|--------------------------------------------------------------------------
+*/
+
+$loadedData = null;
+$loadError = '';
+
+if ($selectedDataset) {
+
+    $fileType = strtolower($selectedDataset['file_type'] ?? '');
+
+    if ($fileType === 'csv') {
+
+        // 1. Read using file_path.
+        $storedPath = trim($selectedDataset['file_path'] ?? '');
+
+        if ($storedPath !== '') {
+
+            $storedPath = str_replace(
+                ['/', '\\'],
+                DIRECTORY_SEPARATOR,
+                $storedPath
+            );
+
+            if (!preg_match('/^[A-Za-z]:/', $storedPath)) {
+                $filePath = __DIR__ . DIRECTORY_SEPARATOR .
+                    ltrim($storedPath, DIRECTORY_SEPARATOR);
+            } else {
+                $filePath = $storedPath;
+            }
+
+            $loadedData = analyticsReadCsv($filePath);
+        }
+
+        // 2. Try stored_filename.
+        if (
+            $loadedData === null &&
+            !empty($selectedDataset['stored_filename'])
+        ) {
+            $filePath = __DIR__ .
+                DIRECTORY_SEPARATOR . 'uploads' .
+                DIRECTORY_SEPARATOR . 'datasets' .
+                DIRECTORY_SEPARATOR .
+                basename($selectedDataset['stored_filename']);
+
+            $loadedData = analyticsReadCsv($filePath);
+        }
+
+        // 3. Try database JSON.
+        if ($loadedData === null) {
+            $loadedData = analyticsReadJson(
+                $selectedDataset['content_json'] ?? ''
+            );
+        }
+
+    } else {
+
+        $loadedData = analyticsReadJson(
+            $selectedDataset['content_json'] ?? ''
+        );
+    }
+
+    if ($loadedData === null) {
+        $loadError = 'Unable to read this dataset. Please upload the dataset again.';
+    }
+
+} else {
+    $loadError = 'No dataset found. Please upload a dataset first.';
+}
+
+/*
+|--------------------------------------------------------------------------
+| INITIALIZE ANALYTICS
+|--------------------------------------------------------------------------
+*/
+
+$headers = $loadedData['headers'] ?? [];
+$rows = $loadedData['rows'] ?? [];
+
+$totalRevenue = 0;
+$totalSales = 0;
+$totalQuantity = 0;
+
+$products = [];
+$categories = [];
 $monthlyRevenue = [];
+$regionRevenue = [];
+$paymentMethods = [];
 
-foreach ($completedSales as $sale) {
-    $month = date('F', strtotime($sale['date']));
+$amountColumn = analyticsFindColumn($headers, [
+    'total_sales',
+    'total_revenue',
+    'revenue',
+    'total_amount',
+    'sales_amount',
+    'amount'
+]);
 
-    if (!isset($monthlyRevenue[$month])) {
-        $monthlyRevenue[$month] = 0;
+$productColumn = analyticsFindColumn($headers, [
+    'product_name',
+    'product',
+    'item_name',
+    'item'
+]);
+
+$dateColumn = analyticsFindColumn($headers, [
+    'date',
+    'sale_date',
+    'order_date',
+    'transaction_date'
+]);
+
+$categoryColumn = analyticsFindColumn($headers, [
+    'category',
+    'product_category',
+    'item_category'
+]);
+
+$quantityColumn = analyticsFindColumn($headers, [
+    'quantity_sold',
+    'units_sold',
+    'sold_quantity',
+    'quantity',
+    'qty'
+]);
+
+$regionColumn = analyticsFindColumn($headers, [
+    'region',
+    'location',
+    'area',
+    'sales_region'
+]);
+
+$paymentColumn = analyticsFindColumn($headers, [
+    'payment_method',
+    'payment_type',
+    'payment'
+]);
+
+/*
+|--------------------------------------------------------------------------
+| PROCESS ROWS
+|--------------------------------------------------------------------------
+*/
+
+if ($loadedData !== null && $amountColumn !== null) {
+
+    foreach ($rows as $row) {
+
+        $amount = analyticsNumber(
+            analyticsCell($row, $amountColumn)
+        );
+
+        $product = trim((string)analyticsCell($row, $productColumn));
+        $category = trim((string)analyticsCell($row, $categoryColumn));
+        $quantity = analyticsNumber(
+            analyticsCell($row, $quantityColumn)
+        );
+
+        $dateValue = analyticsCell($row, $dateColumn);
+        $region = trim((string)analyticsCell($row, $regionColumn));
+        $payment = trim((string)analyticsCell($row, $paymentColumn));
+
+        $totalRevenue += $amount;
+        $totalSales++;
+        $totalQuantity += $quantity;
+
+        // Product summary.
+        if ($product !== '') {
+
+            if (!isset($products[$product])) {
+                $products[$product] = [
+                    'name' => $product,
+                    'sales' => 0,
+                    'quantity' => 0
+                ];
+            }
+
+            $products[$product]['sales'] += $amount;
+            $products[$product]['quantity'] += $quantity;
+        }
+
+        // Category summary.
+        if ($category !== '') {
+
+            if (!isset($categories[$category])) {
+                $categories[$category] = 0;
+            }
+
+            $categories[$category] += $amount;
+        }
+
+        // Monthly revenue.
+        $timestamp = analyticsDate($dateValue);
+
+        if ($timestamp !== null) {
+
+            $monthKey = date('Y-m', $timestamp);
+            $monthLabel = date('M Y', $timestamp);
+
+            if (!isset($monthlyRevenue[$monthKey])) {
+                $monthlyRevenue[$monthKey] = [
+                    'label' => $monthLabel,
+                    'revenue' => 0
+                ];
+            }
+
+            $monthlyRevenue[$monthKey]['revenue'] += $amount;
+        }
+
+        // Region summary.
+        if ($region !== '') {
+
+            if (!isset($regionRevenue[$region])) {
+                $regionRevenue[$region] = 0;
+            }
+
+            $regionRevenue[$region] += $amount;
+        }
+
+        // Payment summary.
+        if ($payment !== '') {
+
+            if (!isset($paymentMethods[$payment])) {
+                $paymentMethods[$payment] = 0;
+            }
+
+            $paymentMethods[$payment]++;
+        }
     }
-
-    $monthlyRevenue[$month] += $sale['amount'];
 }
 
-$monthNames = array_keys($monthlyRevenue);
-$monthValues = array_values($monthlyRevenue);
+/*
+|--------------------------------------------------------------------------
+| CALCULATE KPIS
+|--------------------------------------------------------------------------
+*/
+
+$totalProducts = count($products);
+
+$averageSales = $totalSales > 0
+    ? $totalRevenue / $totalSales
+    : 0;
+
+arsort($categories);
+arsort($regionRevenue);
+arsort($paymentMethods);
+
+uasort($products, function ($a, $b) {
+    return $b['sales'] <=> $a['sales'];
+});
+
+ksort($monthlyRevenue);
+
+$bestProduct = !empty($products)
+    ? reset($products)
+    : null;
+
+$topCategory = !empty($categories)
+    ? array_key_first($categories)
+    : 'N/A';
+
+$topRegion = !empty($regionRevenue)
+    ? array_key_first($regionRevenue)
+    : 'N/A';
 
 $highestMonth = null;
 
 if (!empty($monthlyRevenue)) {
-    $highestMonth = array_search(max($monthlyRevenue), $monthlyRevenue);
+    $highestMonth = $monthlyRevenue;
+    uasort($highestMonth, fn($a, $b) => $b['revenue'] <=> $a['revenue']);
+    $highestMonth = reset($highestMonth);
 }
 
-$chartCategoryLabels = array_keys($categoryRevenue);
-$chartCategoryValues = array_values($categoryRevenue);
+/*
+|--------------------------------------------------------------------------
+| CHART DATA
+|--------------------------------------------------------------------------
+*/
 
-require 'partials_header.php';
+$monthlyLabels = [];
+$monthlyValues = [];
+
+foreach ($monthlyRevenue as $month) {
+    $monthlyLabels[] = $month['label'];
+    $monthlyValues[] = round($month['revenue'], 2);
+}
+
+$categoryLabels = array_keys($categories);
+$categoryValues = array_map(
+    fn($value) => round($value, 2),
+    array_values($categories)
+);
+
+$regionLabels = array_keys($regionRevenue);
+$regionValues = array_map(
+    fn($value) => round($value, 2),
+    array_values($regionRevenue)
+);
+
+$paymentLabels = array_keys($paymentMethods);
+$paymentValues = array_values($paymentMethods);
+
+$topProducts = array_slice($products, 0, 5, true);
+
+$chartData = [
+    'monthlyLabels' => $monthlyLabels,
+    'monthlyRevenue' => $monthlyValues,
+    'categoryLabels' => $categoryLabels,
+    'categoryRevenue' => $categoryValues,
+    'regionLabels' => $regionLabels,
+    'regionRevenue' => $regionValues,
+    'paymentLabels' => $paymentLabels,
+    'paymentCounts' => $paymentValues
+];
+
+$jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
+
+require __DIR__ . '/partials_header.php';
 ?>
 
 <link rel="stylesheet" href="analytics.css">
 
+<style>
+.analytics-page {
+    padding: 28px;
+    color: #493441;
+    min-width: 0;
+}
+
+.analytics-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 25px;
+}
+
+.analytics-heading h1 {
+    margin: 0 0 7px;
+    font-size: 27px;
+    font-weight: 800;
+    color: #493441;
+}
+
+.analytics-heading p {
+    margin: 0;
+    color: #94818b;
+    font-size: 13px;
+}
+
+.analytics-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.analytics-btn {
+    border: 0;
+    border-radius: 9px;
+    padding: 11px 16px;
+    background: #9f2457;
+    color: white;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.analytics-btn:hover {
+    background: #76183f;
+    color: white;
+}
+
+.analytics-btn.light {
+    background: #fff0f6;
+    color: #9f2457;
+}
+
+.analytics-filter {
+    background: white;
+    border: 1px solid #f1dce5;
+    border-radius: 13px;
+    padding: 17px 20px;
+    margin-bottom: 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.analytics-filter label {
+    display: block;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 7px;
+}
+
+.analytics-filter select {
+    min-width: 240px;
+    max-width: 100%;
+    padding: 10px 13px;
+    border: 1px solid #ead7e0;
+    border-radius: 8px;
+    background: #fffafd;
+    color: #493441;
+    outline: none;
+}
+
+.analytics-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 17px;
+    margin-bottom: 23px;
+}
+
+.analytics-card {
+    background: white;
+    border: 1px solid #f1dce5;
+    border-radius: 14px;
+    padding: 21px;
+    min-width: 0;
+    box-shadow: 0 4px 14px rgba(100, 40, 70, .035);
+}
+
+.analytics-kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 17px;
+}
+
+.analytics-kpi-label {
+    color: #8d7a85;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.analytics-kpi-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #fff0f6;
+    color: #9f2457;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+}
+
+.analytics-kpi-value {
+    color: #493441;
+    font-size: 25px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.analytics-kpi-note {
+    color: #a18f98;
+    font-size: 11px;
+    margin-top: 7px;
+}
+
+.analytics-chart-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.analytics-chart-card {
+    background: white;
+    border: 1px solid #f1dce5;
+    border-radius: 14px;
+    padding: 21px;
+    min-width: 0;
+}
+
+.analytics-card-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.analytics-card-heading h2 {
+    margin: 0 0 5px;
+    font-size: 15px;
+    font-weight: 800;
+    color: #493441;
+}
+
+.analytics-card-heading p {
+    margin: 0;
+    color: #a18f98;
+    font-size: 11px;
+}
+
+.analytics-chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 290px;
+}
+
+.analytics-chart-wrap canvas {
+    max-width: 100%;
+}
+
+.analytics-bottom-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.analytics-table-wrap {
+    overflow-x: auto;
+}
+
+.analytics-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.analytics-table th {
+    text-align: left;
+    color: #9b8792;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    padding: 12px 10px;
+    border-bottom: 1px solid #f1e5eb;
+}
+
+.analytics-table td {
+    padding: 13px 10px;
+    border-bottom: 1px solid #f7edf2;
+    color: #594650;
+}
+
+.analytics-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.analytics-rank {
+    display: inline-flex;
+    width: 25px;
+    height: 25px;
+    align-items: center;
+    justify-content: center;
+    background: #fff0f6;
+    color: #9f2457;
+    border-radius: 8px;
+    font-weight: 800;
+}
+
+.analytics-insights {
+    display: grid;
+    gap: 12px;
+}
+
+.analytics-insight {
+    background: #fff7fa;
+    border: 1px solid #f5e2eb;
+    border-radius: 10px;
+    padding: 14px;
+}
+
+.analytics-insight small {
+    display: block;
+    color: #9b8792;
+    font-size: 10px;
+    margin-bottom: 6px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.analytics-insight strong {
+    font-size: 14px;
+    color: #493441;
+    overflow-wrap: anywhere;
+}
+
+.analytics-empty {
+    padding: 25px 15px;
+    text-align: center;
+    color: #a18f98;
+    font-size: 12px;
+}
+
+.analytics-alert {
+    background: #fff0f4;
+    border: 1px solid #f1c9d7;
+    color: #9b2454;
+    padding: 15px 18px;
+    border-radius: 11px;
+    margin-bottom: 20px;
+    font-size: 13px;
+}
+
+@media (max-width: 1050px) {
+    .analytics-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .analytics-chart-grid,
+    .analytics-bottom-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .analytics-page {
+        padding: 16px;
+    }
+
+    .analytics-kpis {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    .analytics-card {
+        padding: 15px;
+    }
+
+    .analytics-kpi-value {
+        font-size: 19px;
+    }
+
+    .analytics-filter select {
+        min-width: 100%;
+        width: 100%;
+    }
+
+    .analytics-filter > div {
+        width: 100%;
+    }
+
+    .analytics-heading h1 {
+        font-size: 23px;
+    }
+}
+
+/* STANDARD ANALYTICS PAGE SIZE */
+
+
+.analytics-page {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 22px 25px;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.analytics-page *,
+.analytics-page *::before,
+.analytics-page *::after {
+    box-sizing: border-box;
+}
+
+.analytics-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+}
+
+.analytics-chart-grid {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    width: 100%;
+}
+
+.analytics-bottom-grid {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    width: 100%;
+}
+
+.analytics-chart-card,
+.analytics-card {
+    min-width: 0;
+}
+
+@media (max-width: 1050px) {
+    .analytics-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .analytics-chart-grid,
+    .analytics-bottom-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .analytics-page {
+        padding: 16px;
+    }
+
+    .analytics-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+
+.analytics-heading {
+    margin-bottom: 20px;
+}
+
+.analytics-heading h1 {
+    font-size: 23px;
+}
+
+.analytics-heading p {
+    font-size: 12px;
+}
+
+.analytics-card,
+.analytics-chart-card {
+    padding: 17px;
+}
+
+.analytics-kpis {
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.analytics-kpi-value {
+    font-size: 22px;
+}
+
+.analytics-kpi-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+}
+
+.analytics-chart-grid,
+.analytics-bottom-grid {
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+.analytics-chart-wrap {
+    height: 245px;
+}
+
+.analytics-card-heading {
+    margin-bottom: 15px;
+}
+
+.analytics-card-heading h2 {
+    font-size: 14px;
+}
+
+.analytics-table th {
+    padding: 10px 9px;
+    font-size: 10px;
+}
+
+.analytics-table td {
+    padding: 11px 9px;
+    font-size: 11px;
+}
+
+.analytics-insight {
+    padding: 12px;
+}
+
+.analytics-insight strong {
+    font-size: 13px;
+}
+
+@media (max-width: 768px) {
+    .analytics-page {
+        padding: 16px;
+    }
+
+    .analytics-chart-wrap {
+        height: 220px;
+    }
+}
+
+</style>
+
 <div class="analytics-page">
 
     <div class="analytics-heading">
+
         <div>
-            <p class="eyebrow">VIZZY BUSINESS REPORT</p>
-            <h1>Analytics Dashboard</h1>
-            <p class="heading-description">
-                Monitor your business performance and explore your sales data.
-            </p>
+            <h1>Analytics Overview</h1>
+            <p>Understand your business performance through your uploaded data.</p>
         </div>
 
-        <div class="export-buttons">
-            <button type="button" id="exportPdf" class="export-button">
-                Download PDF
+        <div class="analytics-actions">
+            <button class="analytics-btn light" onclick="window.print()">
+                Print Report
             </button>
 
-            <button type="button" id="exportPng" class="export-button secondary">
-                Download PNG
-            </button>
+            <a href="analytics_download.php" class="analytics-btn">
+                Download Report
+            </a>
         </div>
+
     </div>
 
-    <!-- EXPORT AREA -->
-    <div id="analyticsExportArea">
+    <?php if (!empty($datasets)): ?>
 
-        <div class="export-report-heading">
-            <p class="eyebrow">VIZZY BUSINESS REPORT</p>
-            <h2>Analytics Dashboard Report</h2>
-            <p>Generated on <?php echo date('d M Y'); ?></p>
-        </div>
+        <div class="analytics-filter">
 
-        <!-- FILTERS -->
-        <section class="filter-panel">
-            <div class="filter-heading">
-                <h2>Dashboard Filters</h2>
-                <p>Filter your dashboard by date and product category.</p>
+            <div>
+                <label for="analyticsDataset">Select Dataset</label>
+
+                <form method="GET" id="analyticsDatasetForm">
+
+                    <select
+                        name="dataset_id"
+                        id="analyticsDataset"
+                        onchange="document.getElementById('analyticsDatasetForm').submit()"
+                    >
+
+                        <?php foreach ($datasets as $dataset): ?>
+
+                            <option
+                                value="<?= (int)$dataset['id'] ?>"
+                                <?= (int)$dataset['id'] === $selectedDatasetId ? 'selected' : '' ?>
+                            >
+                                <?= e($dataset['dataset_name'] ?? $dataset['original_filename'] ?? 'Untitled Dataset') ?>
+                            </option>
+
+                        <?php endforeach; ?>
+
+                    </select>
+
+                </form>
             </div>
 
-            <?php if ($filterError !== ''): ?>
-                <p class="filter-error"><?php echo e($filterError); ?></p>
+            <div style="font-size:11px;color:#9b8792;">
+                <?php if ($selectedDataset): ?>
+                    Dataset:
+                    <strong><?= e($selectedDataset['dataset_name'] ?? 'Untitled') ?></strong>
+                    &nbsp; | &nbsp;
+                    <?= count($rows) ?> records
+                <?php endif; ?>
+            </div>
+
+        </div>
+
+    <?php endif; ?>
+
+    <?php if ($loadError !== ''): ?>
+
+        <div class="analytics-alert">
+            <?= e($loadError) ?>
+        </div>
+
+    <?php elseif ($amountColumn === null): ?>
+
+        <div class="analytics-alert">
+            The dataset was loaded, but a sales or revenue column could not be detected.
+            Please check that your CSV contains a column such as Total Sales or Revenue.
+        </div>
+
+    <?php endif; ?>
+
+    <!-- KPI CARDS -->
+
+    <div class="analytics-kpis">
+
+        <div class="analytics-card">
+
+            <div class="analytics-kpi-top">
+                <span class="analytics-kpi-label">Total Revenue</span>
+                <span class="analytics-kpi-icon">RM</span>
+            </div>
+
+            <div class="analytics-kpi-value">
+                <?= analyticsMoney($totalRevenue) ?>
+            </div>
+
+            <div class="analytics-kpi-note">
+                Total revenue from dataset
+            </div>
+
+        </div>
+
+        <div class="analytics-card">
+
+            <div class="analytics-kpi-top">
+                <span class="analytics-kpi-label">Total Sales</span>
+                <span class="analytics-kpi-icon">↗</span>
+            </div>
+
+            <div class="analytics-kpi-value">
+                <?= number_format($totalSales) ?>
+            </div>
+
+            <div class="analytics-kpi-note">
+                Total transaction records
+            </div>
+
+        </div>
+
+        <div class="analytics-card">
+
+            <div class="analytics-kpi-top">
+                <span class="analytics-kpi-label">Total Products</span>
+                <span class="analytics-kpi-icon">▦</span>
+            </div>
+
+            <div class="analytics-kpi-value">
+                <?= number_format($totalProducts) ?>
+            </div>
+
+            <div class="analytics-kpi-note">
+                Unique products sold
+            </div>
+
+        </div>
+
+        <div class="analytics-card">
+
+            <div class="analytics-kpi-top">
+                <span class="analytics-kpi-label">Average Sales</span>
+                <span class="analytics-kpi-icon">⌁</span>
+            </div>
+
+            <div class="analytics-kpi-value">
+                <?= analyticsMoney($averageSales) ?>
+            </div>
+
+            <div class="analytics-kpi-note">
+                Average revenue per transaction
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- CHARTS -->
+
+    <div class="analytics-chart-grid">
+
+        <section class="analytics-chart-card">
+
+            <div class="analytics-card-heading">
+                <div>
+                    <h2>Monthly Revenue</h2>
+                    <p>Revenue performance over time</p>
+                </div>
+            </div>
+
+            <div class="analytics-chart-wrap">
+                <canvas id="monthlyRevenueChart"></canvas>
+            </div>
+
+            <?php if (empty($monthlyRevenue)): ?>
+                <div class="analytics-empty">
+                    No valid date information found in this dataset.
+                </div>
             <?php endif; ?>
 
-            <form method="GET" action="analytics.php" class="filter-form">
-
-                <div class="filter-field">
-                    <label for="start_date">Start Date</label>
-                    <input type="date" id="start_date" name="start_date"
-                        value="<?php echo e($startDate); ?>">
-                </div>
-
-                <div class="filter-field">
-                    <label for="end_date">End Date</label>
-                    <input type="date" id="end_date" name="end_date"
-                        value="<?php echo e($endDate); ?>">
-                </div>
-
-                <div class="filter-field">
-                    <label for="category">Product Category</label>
-                    <select id="category" name="category">
-                        <option value="">All Categories</option>
-
-                        <?php foreach ($categories as $category): ?>
-                            <option value="<?php echo e($category); ?>"
-                                <?php echo $selectedCategory === $category ? 'selected' : ''; ?>>
-                                <?php echo e($category); ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-
-                <div class="filter-actions">
-                    <button type="submit" class="filter-button">Apply Filters</button>
-                    <a href="analytics.php" class="reset-button">Reset</a>
-                </div>
-
-            </form>
         </section>
 
-        <!-- STATISTICS -->
-        <section class="stats-grid">
+        <section class="analytics-chart-card">
 
-            <div class="stat-card">
-                <div class="stat-icon">RM</div>
-                <p>Total Revenue</p>
-                <h2>RM <?php echo number_format($totalRevenue, 2); ?></h2>
-                <span>Completed sales only</span>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon">#</div>
-                <p>Total Sales</p>
-                <h2><?php echo number_format($totalSales); ?></h2>
-                <span>Completed transactions</span>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon">P</div>
-                <p>Total Products</p>
-                <h2><?php echo number_format($totalProducts); ?></h2>
-                <span>Selected category</span>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon">!</div>
-                <p>Low Stock Products</p>
-                <h2><?php echo number_format($totalLowStock); ?></h2>
-                <span>Stock level of 10 or below</span>
-            </div>
-
-        </section>
-
-        <section class="average-card">
-            <div>
-                <p>Average Sales Value</p>
-                <h2>RM <?php echo number_format($averageSales, 2); ?></h2>
-            </div>
-            <span>Average revenue per completed transaction</span>
-        </section>
-
-        <!-- CHARTS -->
-        <section class="charts-grid">
-
-            <div class="panel">
-                <div class="panel-heading">
-                    <h2>Monthly Revenue</h2>
-                    <p>Explore revenue from completed transactions.</p>
-                </div>
-
-                <div class="chart-controls">
-                    <label for="chartTypeSelector">Chart Type</label>
-
-                    <select id="chartTypeSelector">
-                        <option value="bar">Bar Chart</option>
-                        <option value="line">Line Chart</option>
-                    </select>
-                </div>
-
-                <div class="chart-container">
-                    <canvas id="monthlyRevenueChart"></canvas>
-                </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-heading">
+            <div class="analytics-card-heading">
+                <div>
                     <h2>Revenue by Category</h2>
-                    <p>Explore revenue distribution by category.</p>
+                    <p>Category contribution to total revenue</p>
                 </div>
+            </div>
 
-                <div class="chart-container">
-                    <canvas id="categoryRevenueChart"></canvas>
+            <div class="analytics-chart-wrap">
+                <canvas id="categoryRevenueChart"></canvas>
+            </div>
+
+            <?php if (empty($categories)): ?>
+                <div class="analytics-empty">
+                    No category information found in this dataset.
                 </div>
+            <?php endif; ?>
+
+        </section>
+
+    </div>
+
+    <!-- TABLES AND INSIGHTS -->
+
+    <div class="analytics-bottom-grid">
+
+        <section class="analytics-card">
+
+            <div class="analytics-card-heading">
+                <div>
+                    <h2>Top Selling Products</h2>
+                    <p>Products ranked by revenue</p>
+                </div>
+            </div>
+
+            <div class="analytics-table-wrap">
+
+                <?php if (!empty($topProducts)): ?>
+
+                    <table class="analytics-table">
+
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>Product</th>
+                                <th>Quantity</th>
+                                <th>Revenue</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            <?php $rank = 1; ?>
+
+                            <?php foreach ($topProducts as $product): ?>
+
+                                <tr>
+                                    <td>
+                                        <span class="analytics-rank">
+                                            <?= $rank++ ?>
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <strong><?= e($product['name']) ?></strong>
+                                    </td>
+
+                                    <td>
+                                        <?= number_format($product['quantity'], 0) ?>
+                                    </td>
+
+                                    <td>
+                                        <strong>
+                                            <?= analyticsMoney($product['sales']) ?>
+                                        </strong>
+                                    </td>
+                                </tr>
+
+                            <?php endforeach; ?>
+
+                        </tbody>
+
+                    </table>
+
+                <?php else: ?>
+
+                    <div class="analytics-empty">
+                        No product information available.
+                    </div>
+
+                <?php endif; ?>
+
             </div>
 
         </section>
 
-        <div id="chartInteractionMessage" class="chart-interaction-message">
-            Hover over or click a chart element to explore sales information.
+        <section class="analytics-card">
+
+            <div class="analytics-card-heading">
+                <div>
+                    <h2>Business Insights</h2>
+                    <p>Highlights generated from your dataset</p>
+                </div>
+            </div>
+
+            <div class="analytics-insights">
+
+                <div class="analytics-insight">
+                    <small>Best Selling Product</small>
+                    <strong>
+                        <?= e($bestProduct['name'] ?? 'N/A') ?>
+                    </strong>
+                </div>
+
+                <div class="analytics-insight">
+                    <small>Highest Revenue Category</small>
+                    <strong>
+                        <?= e($topCategory) ?>
+                    </strong>
+                </div>
+
+                <div class="analytics-insight">
+                    <small>Top Revenue Region</small>
+                    <strong>
+                        <?= e($topRegion) ?>
+                    </strong>
+                </div>
+
+                <div class="analytics-insight">
+                    <small>Highest Revenue Month</small>
+                    <strong>
+                        <?= e($highestMonth['label'] ?? 'N/A') ?>
+                        <?php if ($highestMonth): ?>
+                            — <?= analyticsMoney($highestMonth['revenue']) ?>
+                        <?php endif; ?>
+                    </strong>
+                </div>
+
+            </div>
+
+        </section>
+
+    </div>
+
+    <!-- REGION CHART AND PAYMENT SUMMARY -->
+
+    <div class="analytics-chart-grid">
+
+        <section class="analytics-chart-card">
+
+            <div class="analytics-card-heading">
+                <div>
+                    <h2>Revenue by Region</h2>
+                    <p>Compare revenue across business regions</p>
+                </div>
+            </div>
+
+            <div class="analytics-chart-wrap">
+                <canvas id="regionRevenueChart"></canvas>
+            </div>
+
+            <?php if (empty($regionRevenue)): ?>
+                <div class="analytics-empty">
+                    No region information found in this dataset.
+                </div>
+            <?php endif; ?>
+
+        </section>
+
+        <section class="analytics-card">
+
+            <div class="analytics-card-heading">
+                <div>
+                    <h2>Payment Methods</h2>
+                    <p>Number of transactions by payment method</p>
+                </div>
+            </div>
+
+            <?php if (!empty($paymentMethods)): ?>
+
+                <div class="analytics-insights">
+
+                    <?php foreach ($paymentMethods as $method => $count): ?>
+
+                        <div class="analytics-insight">
+                            <small><?= e($method) ?></small>
+                            <strong>
+                                <?= number_format($count) ?> transactions
+                            </strong>
+                        </div>
+
+                    <?php endforeach; ?>
+
+                </div>
+
+            <?php else: ?>
+
+                <div class="analytics-empty">
+                    No payment method information found.
+                </div>
+
+            <?php endif; ?>
+
+        </section>
+
+    </div>
+
+    <section class="analytics-card">
+
+        <div class="analytics-card-heading">
+            <div>
+                <h2>Monthly Revenue Details</h2>
+                <p>Detailed revenue breakdown by month</p>
+            </div>
         </div>
 
-        <!-- BUSINESS INSIGHTS -->
-        <section class="insights-section">
+        <div class="analytics-table-wrap">
 
-            <div class="section-heading">
-                <p class="eyebrow">PERFORMANCE REVIEW</p>
-                <h2>Business Insights</h2>
-            </div>
+            <?php if (!empty($monthlyRevenue)): ?>
 
-            <div class="insights-grid">
-
-                <div class="insight-card">
-                    <span class="insight-label">Best-Selling Product</span>
-                    <h3><?php echo $bestProduct ? e($bestProduct['name']) : 'No data'; ?></h3>
-                    <p>
-                        <?php echo $bestProduct
-                            ? number_format($bestProduct['sold']) . ' units sold.'
-                            : 'No product information available.'; ?>
-                    </p>
-                </div>
-
-                <div class="insight-card">
-                    <span class="insight-label">Lowest-Selling Product</span>
-                    <h3><?php echo $lowestProduct ? e($lowestProduct['name']) : 'No data'; ?></h3>
-                    <p>
-                        <?php echo $lowestProduct
-                            ? number_format($lowestProduct['sold']) . ' units sold.'
-                            : 'No product information available.'; ?>
-                    </p>
-                </div>
-
-                <div class="insight-card">
-                    <span class="insight-label">Top Revenue Category</span>
-                    <h3><?php echo $topCategory ? e($topCategory) : 'No data'; ?></h3>
-                    <p>
-                        <?php echo $topCategory
-                            ? 'RM ' . number_format($categoryRevenue[$topCategory], 2) . ' revenue.'
-                            : 'No completed sales available.'; ?>
-                    </p>
-                </div>
-
-                <div class="insight-card">
-                    <span class="insight-label">Lowest Revenue Category</span>
-                    <h3><?php echo $lowestCategory ? e($lowestCategory) : 'No data'; ?></h3>
-                    <p>
-                        <?php echo $lowestCategory
-                            ? 'RM ' . number_format($categoryRevenue[$lowestCategory], 2) . ' revenue.'
-                            : 'No completed sales available.'; ?>
-                    </p>
-                </div>
-
-                <div class="insight-card">
-                    <span class="insight-label">Highest Revenue Month</span>
-                    <h3><?php echo $highestMonth ? e($highestMonth) : 'No data'; ?></h3>
-                    <p>Based on the selected filters.</p>
-                </div>
-
-                <div class="insight-card">
-                    <span class="insight-label">Filtered Transactions</span>
-                    <h3><?php echo count($filteredSales); ?></h3>
-                    <p>Transactions matching your selected filters.</p>
-                </div>
-
-            </div>
-        </section>
-
-        <!-- LOW STOCK TABLE -->
-        <section class="panel restock-panel">
-
-            <div class="panel-heading">
-                <h2>Low Stock Products</h2>
-                <p>Products that may require restocking.</p>
-            </div>
-
-            <div class="table-wrapper">
-                <table class="restock-table">
+                <table class="analytics-table">
 
                     <thead>
                         <tr>
-                            <th>Product</th>
-                            <th>Category</th>
-                            <th>Units Sold</th>
-                            <th>Remaining Stock</th>
-                            <th>Status</th>
+                            <th>Month</th>
+                            <th>Revenue</th>
+                            <th>Contribution</th>
                         </tr>
                     </thead>
 
                     <tbody>
-                        <?php if (empty($lowStockProducts)): ?>
+
+                        <?php foreach ($monthlyRevenue as $month): ?>
+
+                            <?php
+                            $percentage = $totalRevenue > 0
+                                ? ($month['revenue'] / $totalRevenue) * 100
+                                : 0;
+                            ?>
+
                             <tr>
-                                <td colspan="5" class="empty-message">
-                                    No low-stock products found.
+                                <td>
+                                    <strong><?= e($month['label']) ?></strong>
+                                </td>
+
+                                <td>
+                                    <?= analyticsMoney($month['revenue']) ?>
+                                </td>
+
+                                <td>
+                                    <?= number_format($percentage, 1) ?>%
                                 </td>
                             </tr>
-                        <?php else: ?>
-                            <?php foreach ($lowStockProducts as $product): ?>
-                                <tr>
-                                    <td><?php echo e($product['name']); ?></td>
-                                    <td><?php echo e($product['category']); ?></td>
-                                    <td><?php echo number_format($product['sold']); ?></td>
-                                    <td><?php echo number_format($product['stock']); ?></td>
-                                    <td><span class="stock-warning">Low Stock</span></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
+
+                        <?php endforeach; ?>
+
                     </tbody>
 
                 </table>
-            </div>
-        </section>
 
-    </div>
-    <!-- END EXPORT AREA -->
+            <?php else: ?>
+
+                <div class="analytics-empty">
+                    No monthly revenue data available.
+                </div>
+
+            <?php endif; ?>
+
+        </div>
+
+    </section>
 
 </div>
 
-<!-- EXTERNAL LIBRARIES -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
 <script>
-window.analyticsData = {
-    months: <?php echo json_encode($monthNames); ?>,
-    revenue: <?php echo json_encode($monthValues); ?>,
-    categories: <?php echo json_encode($chartCategoryLabels); ?>,
-    categoryRevenue: <?php echo json_encode($chartCategoryValues); ?>
-};
+window.analyticsData = <?= json_encode($chartData, $jsonFlags) ?>;
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    const data = window.analyticsData;
+
+    const chartFont = {
+        family: 'DM Sans, sans-serif'
+    };
+
+    const moneyFormat = function(value) {
+        return 'RM' + Number(value).toLocaleString('en-MY', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    };
+
+    // MONTHLY REVENUE CHART
+    const monthlyCanvas = document.getElementById('monthlyRevenueChart');
+
+    if (monthlyCanvas && data.monthlyLabels.length > 0) {
+
+        new Chart(monthlyCanvas, {
+            type: 'line',
+
+            data: {
+                labels: data.monthlyLabels,
+
+                datasets: [{
+                    label: 'Revenue',
+                    data: data.monthlyRevenue,
+                    borderColor: '#9f2457',
+                    backgroundColor: 'rgba(237, 134, 176, 0.17)',
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 3,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#9f2457'
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return moneyFormat(context.raw);
+                            }
+                        }
+                    }
+                },
+
+                scales: {
+                    y: {
+                        beginAtZero: true,
+
+                        ticks: {
+                            font: chartFont,
+
+                            callback: function(value) {
+                                return 'RM' + Number(value).toLocaleString('en-MY');
+                            }
+                        },
+
+                        grid: {
+                            color: '#f5edf1'
+                        }
+                    },
+
+                    x: {
+                        ticks: {
+                            font: chartFont
+                        },
+
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // CATEGORY REVENUE CHART
+    const categoryCanvas = document.getElementById('categoryRevenueChart');
+
+    if (categoryCanvas && data.categoryLabels.length > 0) {
+
+        new Chart(categoryCanvas, {
+            type: 'doughnut',
+
+            data: {
+                labels: data.categoryLabels,
+
+                datasets: [{
+                    data: data.categoryRevenue,
+
+                    backgroundColor: [
+                        '#9f2457',
+                        '#ed86b0',
+                        '#f6c5d9',
+                        '#c77c9c',
+                        '#e8a9c3',
+                        '#b75b82',
+                        '#f1d6e2'
+                    ],
+
+                    borderWidth: 2,
+                    borderColor: '#ffffff',
+                    hoverOffset: 7
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+
+                        labels: {
+                            usePointStyle: true,
+                            padding: 18,
+                            font: chartFont
+                        }
+                    },
+
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.label + ': ' + moneyFormat(context.raw);
+                            }
+                        }
+                    }
+                },
+
+                cutout: '65%'
+            }
+        });
+    }
+
+    // REGION REVENUE CHART
+    const regionCanvas = document.getElementById('regionRevenueChart');
+
+    if (regionCanvas && data.regionLabels.length > 0) {
+
+        new Chart(regionCanvas, {
+            type: 'bar',
+
+            data: {
+                labels: data.regionLabels,
+
+                datasets: [{
+                    label: 'Revenue',
+                    data: data.regionRevenue,
+                    backgroundColor: '#ed86b0',
+                    borderRadius: 7,
+                    maxBarThickness: 45
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return moneyFormat(context.raw);
+                            }
+                        }
+                    }
+                },
+
+                scales: {
+                    y: {
+                        beginAtZero: true,
+
+                        ticks: {
+                            font: chartFont,
+
+                            callback: function(value) {
+                                return 'RM' + Number(value).toLocaleString('en-MY');
+                            }
+                        },
+
+                        grid: {
+                            color: '#f5edf1'
+                        }
+                    },
+
+                    x: {
+                        ticks: {
+                            font: chartFont
+                        },
+
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+});
 </script>
 
 <script src="analytics.js"></script>
 
-<?php require 'partials_footer.php'; ?>
+<?php require __DIR__ . '/partials_footer.php'; ?>
