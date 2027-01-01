@@ -1,7 +1,6 @@
 
 <?php
 $pageTitle = $pageTitle ?? APP_NAME;
-
 $currentPage = basename($_SERVER['PHP_SELF']);
 ?>
 
@@ -14,40 +13,30 @@ $currentPage = basename($_SERVER['PHP_SELF']);
     <title><?= e($pageTitle) ?> | VIZZY</title>
 
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="analytics.css">
-
+    <link rel="stylesheet" href="analytics.css">
 
 <style>
 
 /* =========================================
-   VIZZY ANALYTICS SIDEBAR
+   VIZZY STANDARD SIDEBAR
 ========================================= */
 
 .analytics-sidebar {
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
-
     width: 292px !important;
     height: 100vh !important;
-
     padding: 30px 24px !important;
     box-sizing: border-box !important;
-
     display: flex !important;
     flex-direction: column !important;
-
     background: #ffffff !important;
     border-right: 1px solid #f0e9ed !important;
-
     overflow-y: auto !important;
     z-index: 99999 !important;
-
     font-family: 'DM Sans', sans-serif;
 }
-
-/* SIDEBAR SCROLLBAR */
 
 .analytics-sidebar::-webkit-scrollbar {
     width: 4px;
@@ -59,96 +48,92 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 }
 
 /* =========================================
-   LOGO
+   VIZZY LOGO - PROFESSIONAL STYLE
 ========================================= */
 
 .analytics-brand {
     display: flex !important;
     align-items: center !important;
-
-    margin: 5px 0 58px 15px !important;
-
+    justify-content: flex-start !important;
+    width: 100% !important;
+    min-height: 100px !important;
+    padding: 0 0 22px 8px !important;
+    margin: 0 0 35px 0 !important;
+    box-sizing: border-box !important;
+    border-bottom: 1px solid #f2e8ed !important;
     text-decoration: none !important;
+    flex-shrink: 0 !important;
 }
 
 .analytics-brand img {
-    width: 155px !important;
-    height: auto !important;
+    display: block !important;
+    width: 195px !important;
+    height: 85px !important;
     object-fit: contain !important;
+    object-position: left center !important;
 }
 
-/* =========================================
-   SECTION LABEL
-========================================= */
+/* MOBILE LOGO */
+
+@media (max-width: 768px) {
+    .analytics-brand {
+        min-height: 85px !important;
+        margin-bottom: 25px !important;
+    }
+
+    .analytics-brand img {
+        width: 155px !important;
+        height: 70px !important;
+    }
+}
+/* SECTION LABEL */
 
 .analytics-nav-label {
     margin: 0 0 16px 15px !important;
-
     color: #aaa0a5 !important;
-
     font-size: 10px !important;
     font-weight: 800 !important;
     letter-spacing: 2px !important;
     text-transform: uppercase !important;
 }
 
-/* ACCOUNT LABEL */
-
-.analytics-sidebar .analytics-nav-label:nth-of-type(2) {
+.analytics-account-label {
     margin-top: 24px !important;
 }
 
-/* =========================================
-   NAVIGATION LINKS
-========================================= */
+/* NAVIGATION */
 
 .analytics-nav-link {
     display: flex !important;
     align-items: center !important;
-
     gap: 16px !important;
-
     width: 100% !important;
     min-height: 46px !important;
-
     padding: 12px 17px !important;
     margin-bottom: 7px !important;
-
     box-sizing: border-box !important;
-
     border-radius: 12px !important;
-
     background: transparent !important;
     color: #756970 !important;
-
     font-size: 13px !important;
     font-weight: 600 !important;
-
     text-decoration: none !important;
-
     transition: all 0.25s ease !important;
 }
-
-/* ICON */
 
 .analytics-nav-icon {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-
     width: 19px !important;
     min-width: 19px !important;
-
     font-size: 17px !important;
     color: #8c7d85 !important;
 }
 
-/* HOVER */
-
 .analytics-nav-link:hover {
     background: #fff5f8 !important;
     color: #9f2457 !important;
-
     transform: translateX(3px);
 }
 
@@ -156,14 +141,10 @@ $currentPage = basename($_SERVER['PHP_SELF']);
     color: #9f2457 !important;
 }
 
-/* ACTIVE */
-
 .analytics-nav-link.active {
     background: #fff0f5 !important;
     color: #9f2457 !important;
-
     font-weight: 700 !important;
-
     box-shadow: 0 3px 10px rgba(159, 36, 87, 0.04);
 }
 
@@ -171,49 +152,36 @@ $currentPage = basename($_SERVER['PHP_SELF']);
     color: #9f2457 !important;
 }
 
-/* =========================================
-   HELP CARD
-========================================= */
+/* HELP CARD */
 
 .analytics-sidebar-help {
     margin-top: auto !important;
-
     padding: 19px !important;
-
     background: #fffafb !important;
-
     border: 1px solid #eadde3 !important;
     border-radius: 17px !important;
-
     box-shadow: 0 3px 12px rgba(80, 30, 50, 0.04) !important;
 }
 
 .analytics-sidebar-help strong {
     display: block !important;
-
     margin-bottom: 12px !important;
-
     color: #382631 !important;
-
     font-size: 14px !important;
     font-weight: 700 !important;
 }
 
 .analytics-sidebar-help p {
     margin: 0 0 13px !important;
-
     color: #92838b !important;
-
     font-size: 12px !important;
     line-height: 1.7 !important;
 }
 
 .analytics-sidebar-help a {
     color: #9f2457 !important;
-
     font-size: 12px !important;
     font-weight: 700 !important;
-
     text-decoration: none !important;
 }
 
@@ -221,29 +189,18 @@ $currentPage = basename($_SERVER['PHP_SELF']);
     color: #76183f !important;
 }
 
-/* =========================================
-   MAIN CONTENT
-========================================= */
+/* MAIN CONTENT */
 
 .container {
     margin-left: 292px !important;
-
     width: calc(100% - 292px) !important;
     max-width: none !important;
-
     box-sizing: border-box !important;
 }
 
-.analytics-page {
-    padding: 35px 40px 50px !important;
-}
-
-/* =========================================
-   RESPONSIVE
-========================================= */
+/* RESPONSIVE */
 
 @media (max-width: 768px) {
-
     .analytics-sidebar {
         width: 220px !important;
         padding: 25px 15px !important;
@@ -262,30 +219,26 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         margin-left: 220px !important;
         width: calc(100% - 220px) !important;
     }
-
-    .analytics-page {
-        padding: 25px 20px !important;
-    }
 }
 
 </style>
-
-
 </head>
 
 <body>
 
 <?php if (!empty($_SESSION['user_id'])): ?>
 
-    <!-- SIDEBAR NAVIGATION -->
+    <!-- STANDARD VIZZY SIDEBAR -->
+
     <aside class="analytics-sidebar">
 
-        <!-- ORIGINAL VIZZY LOGO -->
+        <!-- VIZZY LOGO -->
         <a class="analytics-brand" href="dashboard.php">
-            <img src="vizzy-logo.webp" alt="VIZZY">
+            <img src="vizzy-logo.jpeg" alt="VIZZY">
         </a>
 
         <!-- WORKSPACE -->
+
         <div class="analytics-nav-label">WORKSPACE</div>
 
         <a href="dashboard.php"
@@ -297,22 +250,8 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         <a href="my_dashboards.php"
            class="analytics-nav-link <?= $currentPage === 'my_dashboards.php' ? 'active' : '' ?>">
             <span class="analytics-nav-icon">▦</span>
-            My Dashboards
+            My Dashboard
         </a>
-
-        <a href="create_dashboard.php"
-           class="analytics-nav-link <?= $currentPage === 'create_dashboard.php' ? 'active' : '' ?>">
-            <span class="analytics-nav-icon">▦</span>
-            Create Dashboard
-        </a>
-
-
-        <a href="analytics.php"
-           class="analytics-nav-link <?= $currentPage === 'analytics.php' ? 'active' : '' ?>">
-            <span class="analytics-nav-icon">▥</span>
-            Analytics
-        </a>
-
 
         <a href="data_upload.php"
            class="analytics-nav-link <?= $currentPage === 'data_upload.php' ? 'active' : '' ?>">
@@ -322,24 +261,33 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 
         <a href="data_preparation.php"
            class="analytics-nav-link <?= $currentPage === 'data_preparation.php' ? 'active' : '' ?>">
-            <span class="analytics-nav-icon">▦</span>
+            <span class="analytics-nav-icon">⚙</span>
             Data Preparation
         </a>
 
-        <a href="analytics_download.php"
-           class="analytics-nav-link <?= $currentPage === 'analytics_download.php' ? 'active' : '' ?>">
-            <span class="analytics-nav-icon">⇩</span>
-            Download Data
+        <a href="create_dashboard.php"
+           class="analytics-nav-link <?= $currentPage === 'create_dashboard.php' ? 'active' : '' ?>">
+            <span class="analytics-nav-icon">✎</span>
+            Create Dashboard
         </a>
 
-        <a href="analytics_share.php"
-           class="analytics-nav-link <?= $currentPage === 'analytics_share.php' ? 'active' : '' ?>">
-            <span class="analytics-nav-icon">↗</span>
-            Share Dashboard
+        <a href="analytics.php"
+           class="analytics-nav-link <?= $currentPage === 'analytics.php' ? 'active' : '' ?>">
+            <span class="analytics-nav-icon">▥</span>
+            Analytics
+        </a>
+
+        <a href="google_sheets.php"
+           class="analytics-nav-link <?= $currentPage === 'google_sheets.php' ? 'active' : '' ?>">
+            <span class="analytics-nav-icon">▤</span>
+            Google Sheets
         </a>
 
         <!-- ACCOUNT -->
-        <div class="analytics-nav-label">ACCOUNT</div>
+
+        <div class="analytics-nav-label analytics-account-label">
+            ACCOUNT
+        </div>
 
         <a href="profile.php"
            class="analytics-nav-link <?= $currentPage === 'profile.php' ? 'active' : '' ?>">
@@ -359,6 +307,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         </a>
 
         <!-- HELP CARD -->
+
         <div class="analytics-sidebar-help">
             <strong>Need a hand?</strong>
             <p>Build clear insights from your business data.</p>
@@ -369,7 +318,8 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 
 <?php else: ?>
 
-    <!-- LOGO FOR GUEST -->
+    <!-- GUEST HEADER -->
+
     <header class="topbar">
         <a class="brand" href="login.php">
             <img src="vizzy-logo.webp" alt="VIZZY">
@@ -379,4 +329,5 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 <?php endif; ?>
 
 <!-- MAIN CONTENT -->
+
 <main class="container">

@@ -159,29 +159,23 @@ a {
     line-height: 1.2;
 }
 
-.side-brand::before {
-    content: "V";
-
-    width: 34px;
-    height: 34px;
-
-    display: inline-flex;
+.side-brand {
+    display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 0;
 
-    margin-right: 7px;
+    width: fit-content;
 
-    border-radius: 10px;
+    margin: 0 0 30px;
+    padding: 4px 14px 34px;
 
-    background: linear-gradient(145deg, #9f2457, #d66c98);
-
-    color: #fff;
+    color: var(--wine);
 
     font-family: 'Manrope', sans-serif;
-    font-size: 20px;
+    font-size: 29px;
     font-weight: 800;
-
-    box-shadow: 0 4px 10px rgba(159, 36, 87, .18);
+    letter-spacing: -1.5px;
+    line-height: 1.2;
 }
 
 .side-brand span {

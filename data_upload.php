@@ -55,6 +55,7 @@ function readCsvDataset($filePath)
     $previewRows = [];
 
     while (($row = fgetcsv($handle)) !== false) {
+
         if (count(array_filter(
             $row,
             static fn($value) => trim((string) $value) !== ''
@@ -138,6 +139,7 @@ if (
     isset($_POST['delete_dataset_id'])
 ) {
     try {
+
         verify_csrf();
 
         $deleteId = filter_input(
@@ -150,7 +152,8 @@ if (
             throw new RuntimeException('Invalid dataset selected.');
         }
 
-        // Confirm that the dataset belongs to the logged-in user.
+        // Check dataset ownership.
+
         $stmt = $pdo->prepare("
             SELECT *
             FROM datasets
@@ -168,7 +171,8 @@ if (
             );
         }
 
-        // Check dashboard configuration references.
+        // Check dashboard references.
+
         $stmt = $pdo->prepare("
             SELECT dashboard_config
             FROM dashboards
@@ -181,6 +185,7 @@ if (
         $usedByDashboard = false;
 
         foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $configJson) {
+
             $config = json_decode($configJson ?? '', true);
 
             if (
@@ -193,12 +198,12 @@ if (
             }
         }
 
-        // Check direct dashboard relationship.
         if (!empty($datasetToDelete['dashboard_id'])) {
             $usedByDashboard = true;
         }
 
-        // Check whether other datasets depend on this dataset.
+        // Check child datasets.
+
         $stmt = $pdo->prepare("
             SELECT COUNT(*)
             FROM datasets
@@ -221,7 +226,8 @@ if (
             );
         }
 
-        // Delete the database record.
+        // Delete database record.
+
         $stmt = $pdo->prepare("
             DELETE FROM datasets
             WHERE id = ? AND user_id = ?
@@ -229,7 +235,8 @@ if (
 
         $stmt->execute([$deleteId, $user['id']]);
 
-        // Delete the physical file only inside uploads/datasets.
+        // Delete physical file safely.
+
         $uploadDirectory = realpath(
             __DIR__ . '/uploads/datasets'
         );
@@ -238,6 +245,7 @@ if (
             $uploadDirectory &&
             !empty($datasetToDelete['file_path'])
         ) {
+
             $filePath = realpath(
                 __DIR__ . '/' . $datasetToDelete['file_path']
             );
@@ -257,7 +265,9 @@ if (
         $success = 'Dataset deleted successfully!';
 
     } catch (Throwable $e) {
+
         $error = $e->getMessage();
+
     }
 }
 
@@ -271,9 +281,11 @@ if (
     $_SERVER['REQUEST_METHOD'] === 'POST' &&
     isset($_FILES['dataset_file'])
 ) {
+
     $destination = null;
 
     try {
+
         verify_csrf();
 
         $file = $_FILES['dataset_file'];
@@ -342,10 +354,12 @@ if (
             );
         }
 
-        // Create upload directory if it does not exist.
+        // Create upload directory.
+
         $uploadDirectory = __DIR__ . '/uploads/datasets/';
 
         if (!is_dir($uploadDirectory)) {
+
             if (
                 !mkdir($uploadDirectory, 0755, true) &&
                 !is_dir($uploadDirectory)
@@ -362,7 +376,8 @@ if (
             );
         }
 
-        // Generate a unique filename.
+        // Generate unique filename.
+
         $storedFilename = bin2hex(random_bytes(16)) . '.' . $extension;
 
         $destination = $uploadDirectory . $storedFilename;
@@ -385,7 +400,9 @@ if (
         $allRows = [];
 
         // Process CSV files.
+
         if ($extension === 'csv') {
+
             $csvData = readCsvDataset($destination);
 
             if ($csvData === null) {
@@ -408,7 +425,8 @@ if (
             ];
         }
 
-        // Excel files are stored but not parsed here.
+        // Store dataset information.
+
         $datasetContent = [
             'dataset_name' => $datasetName,
             'original_filename' => $originalName,
@@ -432,7 +450,8 @@ if (
             );
         }
 
-        // Save dataset information.
+        // Save dataset into database.
+
         $stmt = $pdo->prepare("
             INSERT INTO datasets (
                 user_id,
@@ -469,12 +488,13 @@ if (
         $success = 'Dataset uploaded successfully!';
 
     } catch (Throwable $e) {
-        // Remove the saved file if processing or database insert fails.
+
         if ($destination && is_file($destination)) {
             unlink($destination);
         }
 
         $error = $e->getMessage();
+
     }
 }
 
@@ -496,9 +516,11 @@ $stmt->execute([$user['id']]);
 $datasets = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 foreach ($datasets as &$dataset) {
+
     $dataset['content_data'] = [];
 
     if (!empty($dataset['content_json'])) {
+
         $decoded = json_decode(
             $dataset['content_json'],
             true
@@ -514,14 +536,17 @@ unset($dataset);
 
 /*
 |--------------------------------------------------------------------------
-| PAGE HEADER
+| STANDARD VIZZY HEADER
 |--------------------------------------------------------------------------
 */
 
-require __DIR__ . '/data_management_header.php';
+require __DIR__ . '/partials_header.php';
 ?>
 
 <style>
+
+/* UPLOAD PAGE */
+
 .upload-page {
     max-width: 1100px;
     margin: 10px auto;
@@ -752,7 +777,17 @@ require __DIR__ . '/data_management_header.php';
     color: #fff;
 }
 
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+    .upload-page {
+        padding-left: 18px;
+        padding-right: 18px;
+    }
+}
+
 @media (max-width: 650px) {
+
     .upload-card {
         padding: 18px;
     }
@@ -769,40 +804,46 @@ require __DIR__ . '/data_management_header.php';
         padding: 30px 15px;
     }
 }
+
 </style>
 
-<!--
-|--------------------------------------------------------------------------
-| UPLOAD DATASET PAGE CONTENT
-|--------------------------------------------------------------------------
--->
+<!-- UPLOAD DATASET PAGE -->
 
 <section class="upload-page">
 
     <div class="upload-heading">
+
         <p class="eyebrow">DATA MANAGEMENT</p>
+
         <h1>Upload Dataset</h1>
+
         <p>
             Upload your CSV or Excel files.
             CSV files will display a data preview after uploading.
         </p>
+
     </div>
 
     <?php if ($success): ?>
+
         <div class="upload-alert upload-success">
             <?= e($success) ?>
         </div>
+
     <?php endif; ?>
 
     <?php if ($error): ?>
+
         <div class="upload-alert upload-error">
             <?= e($error) ?>
         </div>
+
     <?php endif; ?>
 
     <!-- CSV PREVIEW -->
 
     <?php if (!empty($previewData)): ?>
+
         <div class="upload-card">
 
             <h2>Dataset Information</h2>
@@ -814,19 +855,27 @@ require __DIR__ . '/data_management_header.php';
             <div class="dataset-stats">
 
                 <div class="stat-box">
+
                     <p>Total Records</p>
+
                     <h2>
                         <?= number_format($previewData['total_rows']) ?>
                     </h2>
+
                     <span>Rows</span>
+
                 </div>
 
                 <div class="stat-box">
+
                     <p>Total Columns</p>
+
                     <h2>
                         <?= number_format($previewData['total_columns']) ?>
                     </h2>
+
                     <span>Columns</span>
+
                 </div>
 
             </div>
@@ -842,30 +891,47 @@ require __DIR__ . '/data_management_header.php';
             </p>
 
             <div class="table-wrapper">
+
                 <table class="dataset-table">
 
                     <thead>
                         <tr>
+
                             <?php foreach ($previewData['headers'] as $header): ?>
+
                                 <th><?= e($header) ?></th>
+
                             <?php endforeach; ?>
+
                         </tr>
                     </thead>
 
                     <tbody>
+
                         <?php foreach ($previewData['rows'] as $row): ?>
+
                             <tr>
+
                                 <?php foreach ($previewData['headers'] as $index => $header): ?>
-                                    <td><?= e($row[$index] ?? '') ?></td>
+
+                                    <td>
+                                        <?= e($row[$index] ?? '') ?>
+                                    </td>
+
                                 <?php endforeach; ?>
+
                             </tr>
+
                         <?php endforeach; ?>
+
                     </tbody>
 
                 </table>
+
             </div>
 
         </div>
+
     <?php endif; ?>
 
     <!-- UPLOAD FORM -->
@@ -936,7 +1002,7 @@ require __DIR__ . '/data_management_header.php';
 
     </div>
 
-    <!-- UPLOADED DATASETS HISTORY -->
+    <!-- UPLOADED DATASETS -->
 
     <div class="upload-card">
 
@@ -957,6 +1023,7 @@ require __DIR__ . '/data_management_header.php';
                 <table class="dataset-table">
 
                     <thead>
+
                         <tr>
                             <th>Dataset Name</th>
                             <th>File Name</th>
@@ -965,6 +1032,7 @@ require __DIR__ . '/data_management_header.php';
                             <th>Uploaded At</th>
                             <th>Action</th>
                         </tr>
+
                     </thead>
 
                     <tbody>
@@ -972,6 +1040,7 @@ require __DIR__ . '/data_management_header.php';
                         <?php foreach ($datasets as $dataset): ?>
 
                             <?php
+
                             $content = $dataset['content_data'];
 
                             $displayDatasetName =
@@ -989,6 +1058,7 @@ require __DIR__ . '/data_management_header.php';
                                     $dataset['file_name'] ?? '',
                                     PATHINFO_EXTENSION
                                 );
+
                             ?>
 
                             <tr>
@@ -1065,6 +1135,7 @@ require __DIR__ . '/data_management_header.php';
 </section>
 
 <script>
+
 document.addEventListener('DOMContentLoaded', function () {
 
     const fileInput = document.getElementById('dataset_file');
@@ -1083,6 +1154,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
 });
+
 </script>
 
-<?php require __DIR__ . '/data_management_footer.php'; ?>
+<?php require __DIR__ . '/partials_footer.php'; ?>

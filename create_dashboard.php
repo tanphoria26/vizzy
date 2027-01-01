@@ -62,7 +62,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_dataset_id']))
             throw new RuntimeException('Dataset not found.');
         }
 
-        // Check dashboard configurations for references to this dataset.
         $stmt = $pdo->prepare(
             'SELECT dashboard_config FROM dashboards
              WHERE user_id = ? AND deleted_at IS NULL'
@@ -83,7 +82,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_dataset_id']))
             }
         }
 
-        // Check dependent datasets.
         $stmt = $pdo->prepare(
             'SELECT COUNT(*) FROM datasets WHERE parent_dataset_id = ?'
         );
@@ -100,7 +98,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_dataset_id']))
         );
         $stmt->execute([$deleteId, $user['id']]);
 
-        // Delete only files located inside this application's dataset folder.
         $uploadDirectory = realpath(__DIR__ . '/uploads/datasets');
 
         if ($uploadDirectory && !empty($datasetToDelete['file_path'])) {
@@ -291,29 +288,77 @@ $currentUserInitial = strtoupper(substr($currentUserName, 0, 1));
 
 $navItems = [
     ['file' => 'dashboard.php', 'icon' => '⌂', 'label' => 'Home'],
-    ['file' => 'my_dashboards.php', 'icon' => '▦', 'label' => 'My Dashboards'],
-    ['file' => 'create_dashboard.php', 'icon' => '✎', 'label' => 'Dashboard Builder'],
-    ['file' => 'analytics.php', 'icon' => '▥', 'label' => 'Analytics'],
-    ['file' => 'templates.php', 'icon' => '▧', 'label' => 'Templates'],
+    ['file' => 'my_dashboards.php', 'icon' => '▦', 'label' => 'My Dashboard'],
     ['file' => 'data_upload.php', 'icon' => '⇧', 'label' => 'Upload Dataset'],
     ['file' => 'data_preparation.php', 'icon' => '⚙', 'label' => 'Data Preparation'],
+    ['file' => 'create_dashboard.php', 'icon' => '✎', 'label' => 'Create Dashboard'],
+    ['file' => 'analytics.php', 'icon' => '▥', 'label' => 'Analytics'],
+    ['file' => 'google_sheets.php', 'icon' => '▤', 'label' => 'Google Sheets'],
 ];
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title><?= e($pageTitle) ?> | VIZZY</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="create.css">
+
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 
     <style>
+
+        /* =========================================
+           VIZZY SIDEBAR
+        ========================================= */
+
+        .side-nav {
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            border-right: 1px solid #f0e9ed;
+        }
+
+        /* =========================================
+           VIZZY LOGO - MATCH OTHER PAGES
+        ========================================= */
+
+        .side-brand {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: flex-start !important;
+            width: 100% !important;
+            min-height: 100px !important;
+            padding: 0 0 22px 8px !important;
+            margin: 0 0 35px 0 !important;
+            box-sizing: border-box !important;
+            border-bottom: 1px solid #f2e8ed !important;
+            text-decoration: none !important;
+            flex-shrink: 0 !important;
+            background: transparent !important;
+        }
+
+        .side-brand img {
+            display: block !important;
+            width: 195px !important;
+            height: 85px !important;
+            object-fit: contain !important;
+            object-position: left center !important;
+        }
+
+        /* =========================================
+           DATASET OPTIONS
+        ========================================= */
+
         .dataset-option {
             display: flex;
             align-items: center;
@@ -442,7 +487,12 @@ $navItems = [
             color: #a12c36;
         }
 
+        /* =========================================
+           MOBILE
+        ========================================= */
+
         @media (max-width: 760px) {
+
             .side-nav {
                 position: fixed !important;
                 top: 0;
@@ -459,7 +509,18 @@ $navItems = [
             .side-nav.open {
                 transform: translateX(0);
             }
+
+            .side-brand {
+                min-height: 85px !important;
+                margin-bottom: 25px !important;
+            }
+
+            .side-brand img {
+                width: 155px !important;
+                height: 70px !important;
+            }
         }
+
     </style>
 </head>
 
@@ -469,7 +530,11 @@ $navItems = [
 
     <!-- SIDEBAR -->
     <aside class="side-nav" id="vizzySidebar">
-        <a class="side-brand" href="dashboard.php">VIZZY<span>.</span></a>
+
+        <!-- VIZZY LOGO -->
+    <a class="side-brand" href="dashboard.php">
+    <img src="vizzy-logo.jpeg" alt="VIZZY Logo">
+</a>
 
         <div class="side-label">WORKSPACE</div>
 
@@ -502,6 +567,7 @@ $navItems = [
             <p>Build clear insights from your business data.</p>
             <a href="templates.php">Explore templates →</a>
         </div>
+
     </aside>
 
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
@@ -510,8 +576,10 @@ $navItems = [
     <div class="vizzy-main">
 
         <header class="vizzy-topbar">
+
             <div class="topbar-left">
                 <button type="button" class="menu-toggle" id="menuToggle" aria-label="Open navigation">☰</button>
+
                 <div>
                     <div class="topbar-breadcrumb">VIZZY <span>/</span> DASHBOARD BUILDER</div>
                     <h1 class="topbar-title">Dashboard Builder</h1>
@@ -520,12 +588,14 @@ $navItems = [
 
             <div class="topbar-right">
                 <a href="notifications.php" class="topbar-icon" title="Notifications">♡</a>
+
                 <a href="profile.php" class="topbar-user">
                     <div class="topbar-avatar"><?= e($currentUserInitial) ?></div>
                     <span><?= e($currentUserName) ?></span>
                     <span class="user-chevron">⌄</span>
                 </a>
             </div>
+
         </header>
 
         <main class="vizzy-content">
@@ -539,12 +609,15 @@ $navItems = [
             <?php endif; ?>
 
             <section class="page-intro">
+
                 <div>
                     <span class="eyebrow">CREATE · CUSTOMISE · ANALYSE</span>
                     <h2>Create Your Dashboard</h2>
                     <p>Turn your business and sales data into clear, meaningful insights.</p>
                 </div>
+
                 <a href="my_dashboards.php" class="btn-outline">My Dashboards <span>↗</span></a>
+
             </section>
 
             <div class="builder-grid">
@@ -558,6 +631,7 @@ $navItems = [
                             <h3>Dashboard Details</h3>
                             <p>Give your dashboard a name and choose its data.</p>
                         </div>
+
                         <span class="heading-icon">✎</span>
                     </div>
 
@@ -592,6 +666,7 @@ $navItems = [
 
                     <div class="form-group dataset-filter-group">
                         <label for="datasetFormatFilter">Choose File Format</label>
+
                         <select id="datasetFormatFilter">
                             <option value="all">All Files (CSV &amp; Excel)</option>
                             <option value="csv">CSV Files (.csv)</option>
@@ -609,14 +684,18 @@ $navItems = [
                         ?>
 
                         <?php if ($selectableDatasets): ?>
+
                             <?php foreach ($selectableDatasets as $index => $dataset): ?>
+
                                 <?php
                                 $format = dashboard_file_format($dataset);
                                 $isFirst = ($index === 0);
                                 ?>
+
                                 <div class="dataset-option <?= $isFirst ? 'selected' : '' ?>" data-format="<?= e($format) ?>">
 
                                     <label class="dataset-select-area">
+
                                         <input
                                             type="radio"
                                             name="selectedDataset"
@@ -628,6 +707,7 @@ $navItems = [
 
                                         <span class="dataset-copy">
                                             <strong><?= e($dataset['display_name'] ?: 'Untitled Dataset') ?></strong>
+
                                             <small>
                                                 <?= (int)($dataset['row_count'] ?? 0) ?> rows ·
                                                 <?= strtoupper($format) ?>
@@ -635,22 +715,31 @@ $navItems = [
                                         </span>
 
                                         <span class="radio-mark"></span>
+
                                     </label>
 
                                     <form method="POST" action="create_dashboard.php" onsubmit="return confirm('Are you sure you want to delete this dataset?');">
+
                                         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+
                                         <input type="hidden" name="delete_dataset_id" value="<?= (int)$dataset['id'] ?>">
+
                                         <button type="submit" class="delete-builder-dataset">Delete</button>
+
                                     </form>
 
                                 </div>
+
                             <?php endforeach; ?>
+
                         <?php else: ?>
+
                             <div class="empty-dataset-message">
                                 <strong>No uploaded dataset found yet.</strong>
                                 <small>Upload a CSV or Excel file first.</small>
                                 <a href="data_upload.php">Upload Dataset →</a>
                             </div>
+
                         <?php endif; ?>
 
                     </div>
@@ -675,18 +764,24 @@ $navItems = [
                             <span class="step-label">LIVE PREVIEW</span>
                             <h3>Dashboard Preview</h3>
                         </div>
+
                         <span class="live-indicator"><i></i> Live</span>
                     </div>
 
                     <div class="preview-dashboard" id="previewDashboard">
 
                         <div class="preview-heading">
+
                             <div>
                                 <span class="preview-category" id="previewCategory">SALES ANALYTICS</span>
+
                                 <h2 id="previewTitle">My Sales Dashboard</h2>
+
                                 <p id="previewDescription">An overview of business sales performance and revenue.</p>
                             </div>
+
                             <span class="preview-menu">•••</span>
+
                         </div>
 
                         <div class="preview-dataset-line">
@@ -728,12 +823,16 @@ $navItems = [
                         </div>
 
                         <div class="dataset-preview-panel">
+
                             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px;">
+
                                 <div>
                                     <span class="chart-overline">DATA OVERVIEW</span>
                                     <h4 style="margin:5px 0;color:#705565;">Dataset Preview</h4>
                                 </div>
+
                                 <span id="datasetPreviewCount" style="font-size:12px;color:#8a7881;">0 rows</span>
+
                             </div>
 
                             <div class="dataset-preview-table-wrap">
@@ -746,9 +845,11 @@ $navItems = [
                             <p id="datasetPreviewMessage" style="margin:12px 0 0;color:#8a7881;font-size:12px;">
                                 Select a dataset to view its data.
                             </p>
+
                         </div>
 
                         <div class="chart-preview-panel" id="mainChartPanel">
+
                             <div class="chart-heading">
                                 <div>
                                     <span class="chart-overline">DATA VISUALISATION</span>
@@ -757,15 +858,18 @@ $navItems = [
                             </div>
 
                             <div id="chartPreview" style="min-height:255px;"></div>
+
                         </div>
 
                     </div>
+
                 </section>
 
             </div>
 
             <!-- FINAL ACTIONS -->
             <section class="builder-bottom">
+
                 <div class="bottom-copy">
                     <span class="step-label">FINALISE</span>
                     <h3>Ready to build your dashboard?</h3>
@@ -774,10 +878,12 @@ $navItems = [
 
                 <div class="bottom-actions">
                     <a href="dashboard.php" class="btn-outline">Back to Overview</a>
+
                     <button type="button" class="btn-primary" id="continueBuilder">
                         Generate Dashboard <span>→</span>
                     </button>
                 </div>
+
             </section>
 
             <p class="demo-disclaimer">
@@ -785,6 +891,7 @@ $navItems = [
             </p>
 
         </main>
+
     </div>
 </div>
 
@@ -808,7 +915,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const previewCategory = document.getElementById('previewCategory');
     const previewDataset = document.getElementById('previewDataset');
 
-    const previewKpis = document.getElementById('previewKpis');
     const chartElement = document.getElementById('chartPreview');
 
     const tableHead = document.getElementById('datasetPreviewHead');
@@ -822,6 +928,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let chart = null;
     let currentChartType = 'bar';
+
     let currentChartData = {
         labels: [],
         values: [],
@@ -848,6 +955,7 @@ document.addEventListener('DOMContentLoaded', function () {
             .replace(/,/g, '');
 
         const number = Number(cleaned);
+
         return Number.isFinite(number) ? number : null;
     }
 
@@ -859,6 +967,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function updateKpi(key, label, value, note) {
         const card = document.querySelector('[data-kpi="' + key + '"]');
+
         if (!card) return;
 
         card.querySelector('small').textContent = label;
@@ -913,12 +1022,19 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         const salesKeywords = [
-            'total sales', 'sales', 'revenue', 'amount',
-            'total amount', 'grand total', 'total revenue', 'net sales'
+            'total sales',
+            'sales',
+            'revenue',
+            'amount',
+            'total amount',
+            'grand total',
+            'total revenue',
+            'net sales'
         ];
 
         const numericColumn = numericColumns.find(header => {
             const name = header.toLowerCase();
+
             return salesKeywords.some(keyword => name.includes(keyword));
         }) || numericColumns[0] || '';
 
@@ -927,11 +1043,19 @@ document.addEventListener('DOMContentLoaded', function () {
             : [];
 
         const total = numericValues.reduce((sum, value) => sum + value, 0);
+
         const average = numericValues.length ? total / numericValues.length : 0;
 
         const categoryKeywords = [
-            'product', 'category', 'region', 'country', 'customer',
-            'department', 'brand', 'item', 'city'
+            'product',
+            'category',
+            'region',
+            'country',
+            'customer',
+            'department',
+            'brand',
+            'item',
+            'city'
         ];
 
         const categoryColumns = headers.filter(header => {
@@ -980,7 +1104,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (categoryColumn) {
             rows.forEach(row => {
                 const label = String(row[categoryColumn] || 'Unspecified').trim() || 'Unspecified';
-                const value = numericColumn ? parseNumeric(row[numericColumn]) : 1;
+
+                const value = numericColumn
+                    ? parseNumeric(row[numericColumn])
+                    : 1;
 
                 if (value !== null) {
                     grouped[label] = (grouped[label] || 0) + value;
@@ -1011,7 +1138,12 @@ document.addEventListener('DOMContentLoaded', function () {
             chartValues: currentChartData.values
         };
 
-        updateKpi('totalSales', 'Total Orders', formatNumber(uniqueOrders), 'Orders identified in dataset');
+        updateKpi(
+            'totalSales',
+            'Total Orders',
+            formatNumber(uniqueOrders),
+            'Orders identified in dataset'
+        );
 
         updateKpi(
             'totalRevenue',
@@ -1091,13 +1223,17 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         tableCount.textContent = dataset.rows.length + ' rows';
+
         tableMessage.textContent =
             'Showing ' + rowsToShow.length + ' of ' + dataset.rows.length + ' records.';
     }
 
     function updateDatasetPreview() {
         const selected = document.querySelector('input[name="selectedDataset"]:checked');
-        const option = selected ? selected.closest('.dataset-option') : null;
+
+        const option = selected
+            ? selected.closest('.dataset-option')
+            : null;
 
         const label = option
             ? option.querySelector('.dataset-copy strong')?.textContent || 'Selected dataset'
@@ -1109,6 +1245,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         document.querySelectorAll('.dataset-option').forEach(item => {
             const radio = item.querySelector('input[name="selectedDataset"]');
+
             item.classList.toggle('selected', Boolean(radio && radio.checked));
         });
 
@@ -1120,6 +1257,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function buildPalette(baseColour, count) {
         const hex = String(baseColour || '#9f2457').replace('#', '');
+
         const fullHex = hex.length === 3
             ? hex.split('').map(char => char + char).join('')
             : hex;
@@ -1153,6 +1291,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         const colour = '#9f2457';
+
         const labels = currentChartData.labels;
         const values = currentChartData.values;
 
@@ -1164,40 +1303,51 @@ document.addEventListener('DOMContentLoaded', function () {
                 fontFamily: 'DM Sans, sans-serif',
                 animations: { enabled: true }
             },
+
             colors: [colour],
+
             dataLabels: { enabled: false },
+
             grid: {
                 borderColor: '#f1e5eb',
                 strokeDashArray: 4
             },
+
             noData: {
                 text: 'Select a readable CSV dataset to view your chart.'
             },
+
             series: [{
                 name: currentChartData.numericColumn || 'Records',
                 data: values
             }],
+
             xaxis: {
                 categories: labels,
+
                 labels: {
                     style: {
                         colors: '#8a7881',
                         fontFamily: 'DM Sans'
                     }
                 },
+
                 axisBorder: { show: false },
                 axisTicks: { show: false }
             },
+
             yaxis: {
                 labels: {
                     formatter: value => formatNumber(value),
                     style: { colors: '#8a7881' }
                 }
             },
+
             stroke: {
                 curve: 'smooth',
                 width: type === 'line' ? 3 : 2
             },
+
             fill: type === 'area'
                 ? {
                     type: 'gradient',
@@ -1207,6 +1357,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 }
                 : { type: 'solid', opacity: 1 },
+
             plotOptions: {
                 bar: {
                     borderRadius: 6,
@@ -1239,10 +1390,12 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         chart = new ApexCharts(chartElement, options);
+
         chart.render();
     }
 
     // Dashboard title and description preview.
+
     titleInput.addEventListener('input', function () {
         previewTitle.textContent = this.value.trim() || 'Untitled Dashboard';
     });
@@ -1256,6 +1409,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // Dataset selection.
+
     document.querySelectorAll('input[name="selectedDataset"]').forEach(radio => {
         radio.addEventListener('change', updateDatasetPreview);
     });
@@ -1268,18 +1422,23 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (radio && !this.hidden && !radio.checked) {
                 radio.checked = true;
-                radio.dispatchEvent(new Event('change', { bubbles: true }));
+
+                radio.dispatchEvent(new Event('change', {
+                    bubbles: true
+                }));
             }
         });
     });
 
     // Dataset format filter.
+
     formatFilter.addEventListener('change', function () {
         const wanted = this.value;
         let firstVisible = null;
 
         document.querySelectorAll('.dataset-option').forEach(option => {
             const matches = wanted === 'all' || option.dataset.format === wanted;
+
             option.hidden = !matches;
 
             const radio = option.querySelector('input[name="selectedDataset"]');
@@ -1305,6 +1464,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // Generate and save dashboard.
+
     continueButton.addEventListener('click', async function () {
         const title = titleInput.value.trim();
         const description = descriptionInput.value.trim();
@@ -1335,14 +1495,17 @@ document.addEventListener('DOMContentLoaded', function () {
             description: description,
             dataset_id: Number(datasetId),
             category: categoryInput.value,
+
             config: {
                 automatic_analysis: window.vizzyAnalysis || {},
+
                 selected_kpis: [
                     'totalSales',
                     'totalRevenue',
                     'bestSelling',
                     'profitLoss'
                 ],
+
                 main_chart: {
                     type: currentChartType,
                     labels: currentChartData.labels,
@@ -1351,20 +1514,24 @@ document.addEventListener('DOMContentLoaded', function () {
                     numeric_column: currentChartData.numericColumn
                 }
             },
+
             csrf_token: csrfToken
         };
 
         const originalText = continueButton.innerHTML;
+
         continueButton.disabled = true;
         continueButton.textContent = 'Saving Dashboard...';
 
         try {
             const response = await fetch('save_dashboard.php', {
                 method: 'POST',
+
                 headers: {
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest'
                 },
+
                 body: JSON.stringify(dashboardData)
             });
 
@@ -1375,16 +1542,19 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             alert('Dashboard saved successfully!');
+
             window.location.href = 'my_dashboards.php';
 
         } catch (error) {
             alert('Error: ' + error.message);
+
             continueButton.disabled = false;
             continueButton.innerHTML = originalText;
         }
     });
 
     // Mobile sidebar.
+
     const sidebar = document.getElementById('vizzySidebar');
     const overlay = document.getElementById('sidebarOverlay');
     const menuToggle = document.getElementById('menuToggle');
@@ -1392,12 +1562,14 @@ document.addEventListener('DOMContentLoaded', function () {
     function closeSidebar() {
         sidebar.classList.remove('open');
         overlay.classList.remove('show');
+
         menuToggle.setAttribute('aria-expanded', 'false');
     }
 
     menuToggle.addEventListener('click', function () {
         sidebar.classList.add('open');
         overlay.classList.add('show');
+
         menuToggle.setAttribute('aria-expanded', 'true');
     });
 
@@ -1410,8 +1582,10 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // Initial page setup.
+
     updateDatasetPreview();
     renderChart('bar');
+
 });
 </script>
 

@@ -1,6 +1,6 @@
 
 <?php
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 
 $user = require_login($pdo);
 $pageTitle = 'Data Preparation';
@@ -8,336 +8,502 @@ $pageTitle = 'Data Preparation';
 $error = '';
 $success = '';
 
+/*
+|--------------------------------------------------------------------------
+| HELPER: READ CSV HEADER
+|--------------------------------------------------------------------------
+*/
+
+function prepReadCsvHeader(string $filePath): array
+{
+    $handle = fopen($filePath, 'r');
+
+    if (!$handle) {
+        throw new RuntimeException('Unable to read dataset.');
+    }
+
+    $header = fgetcsv($handle, 0, ',', '"', '\\');
+
+    fclose($handle);
+
+    if ($header === false || count($header) === 0) {
+        throw new RuntimeException('Dataset header could not be found.');
+    }
+
+    if (isset($header[0])) {
+        $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$header[0]);
+    }
+
+    return $header;
+}
+
+/*
+|--------------------------------------------------------------------------
+| HELPER: UPDATE CSV FILE
+|--------------------------------------------------------------------------
+*/
+
+function prepUpdateCsv(
+    string $filePath,
+    array $newHeader,
+    string $action,
+    ?int $columnIndex = null,
+    int $oldColumnCount = 0
+): void {
+
+    $input = fopen($filePath, 'r');
+
+    if (!$input) {
+        throw new RuntimeException('Unable to read dataset.');
+    }
+
+    $tempPath = tempnam(dirname($filePath), 'csv_');
+
+    if ($tempPath === false) {
+        fclose($input);
+        throw new RuntimeException('Unable to prepare updated dataset.');
+    }
+
+    $output = fopen($tempPath, 'w');
+
+    if (!$output) {
+        fclose($input);
+        unlink($tempPath);
+        throw new RuntimeException('Unable to prepare updated dataset.');
+    }
+
+    try {
+
+        fputcsv($output, $newHeader, ',', '"', '\\');
+
+        // Skip original header.
+        fgetcsv($input, 0, ',', '"', '\\');
+
+        while (($row = fgetcsv($input, 0, ',', '"', '\\')) !== false) {
+
+            $row = array_slice($row, 0, $oldColumnCount);
+
+            while (count($row) < $oldColumnCount) {
+                $row[] = '';
+            }
+
+            if ($action === 'add_column') {
+                $row[] = '';
+            } elseif ($action === 'delete_column') {
+                array_splice($row, $columnIndex, 1);
+            }
+
+            fputcsv($output, $row, ',', '"', '\\');
+        }
+
+        fclose($input);
+        fclose($output);
+
+        if (!rename($tempPath, $filePath)) {
+            throw new RuntimeException('Unable to save dataset changes.');
+        }
+
+    } catch (Throwable $e) {
+
+        if (is_resource($input)) {
+            fclose($input);
+        }
+
+        if (is_resource($output)) {
+            fclose($output);
+        }
+
+        if (is_file($tempPath)) {
+            unlink($tempPath);
+        }
+
+        throw $e;
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| HANDLE POST ACTIONS
+|--------------------------------------------------------------------------
+*/
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    verify_csrf();
 
-    $action = $_POST['action'] ?? '';
-    $datasetId = filter_input(INPUT_POST, 'dataset_id', FILTER_VALIDATE_INT);
+    try {
 
-    if (!$datasetId || $datasetId < 1) {
-        $error = 'Invalid dataset ID.';
-    } else {
+        verify_csrf();
+
+        $action = $_POST['action'] ?? '';
+
+        $datasetId = filter_input(
+            INPUT_POST,
+            'dataset_id',
+            FILTER_VALIDATE_INT
+        );
+
+        if (!$datasetId || $datasetId < 1) {
+            throw new RuntimeException('Invalid dataset ID.');
+        }
+
         $stmt = $pdo->prepare("
             SELECT *
             FROM datasets
             WHERE id = ? AND user_id = ?
             LIMIT 1
         ");
+
         $stmt->execute([$datasetId, $user['id']]);
-        $dataset = $stmt->fetch();
+
+        $dataset = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$dataset) {
-            $error = 'Dataset not found.';
+            throw new RuntimeException('Dataset not found.');
+        }
 
-        } elseif ($action === 'copy') {
+        /*
+        |--------------------------------------------------------------------------
+        | CREATE EDITABLE COPY
+        |--------------------------------------------------------------------------
+        */
+
+        if ($action === 'copy') {
 
             if (strtolower($dataset['file_type']) !== 'csv') {
-                $error = 'Only CSV datasets can be copied currently.';
-            } else {
-                $sourceFilename = basename($dataset['stored_filename']);
-                $sourcePath = __DIR__ . '/uploads/datasets/' . $sourceFilename;
-
-                if (!is_file($sourcePath) || !is_readable($sourcePath)) {
-                    $error = 'Original dataset file could not be found.';
-                } else {
-                    $newStoredFilename = bin2hex(random_bytes(16)) . '.csv';
-                    $newFilePath = __DIR__ . '/uploads/datasets/' . $newStoredFilename;
-
-                    $copyName = $dataset['dataset_name'] . ' (Copy)';
-
-                    if (strlen($copyName) > 255) {
-                        $copyName = substr($dataset['dataset_name'], 0, 247) . ' (Copy)';
-                    }
-
-                    try {
-                        if (!copy($sourcePath, $newFilePath)) {
-                            throw new RuntimeException('Unable to create dataset copy.');
-                        }
-
-                        $fileSize = filesize($newFilePath);
-
-                        $stmt = $pdo->prepare("
-                            INSERT INTO datasets (
-                                user_id,
-                                file_name,
-                                dataset_name,
-                                original_filename,
-                                stored_filename,
-                                file_path,
-                                file_type,
-                                file_size,
-                                row_count,
-                                column_count,
-                                parent_dataset_id
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        ");
-
-                        $stmt->execute([
-                            $user['id'],
-                            $copyName,
-                            $copyName,
-                            $dataset['original_filename'],
-                            $newStoredFilename,
-                            'uploads/datasets/' . $newStoredFilename,
-                            'csv',
-                            $fileSize,
-                            $dataset['row_count'],
-                            $dataset['column_count'],
-                            $dataset['parent_dataset_id'] ?? $dataset['id']
-                        ]);
-
-                        header('Location: data_preparation.php?copied=1');
-                        exit;
-
-                    } catch (Throwable $e) {
-                        if (is_file($newFilePath)) {
-                            unlink($newFilePath);
-                        }
-
-                        $error = 'Unable to create dataset copy. Please try again.';
-                    }
-                }
+                throw new RuntimeException(
+                    'Only CSV datasets can be copied currently.'
+                );
             }
 
-        } elseif ($action === 'rename') {
+            $sourceFilename = basename($dataset['stored_filename']);
+
+            $sourcePath = __DIR__ .
+                '/uploads/datasets/' .
+                $sourceFilename;
+
+            if (!is_file($sourcePath) || !is_readable($sourcePath)) {
+                throw new RuntimeException(
+                    'Original dataset file could not be found.'
+                );
+            }
+
+            $newStoredFilename = bin2hex(random_bytes(16)) . '.csv';
+
+            $newFilePath = __DIR__ .
+                '/uploads/datasets/' .
+                $newStoredFilename;
+
+            $copyName = $dataset['dataset_name'] . ' (Copy)';
+
+            if (strlen($copyName) > 255) {
+                $copyName = substr(
+                    $dataset['dataset_name'],
+                    0,
+                    247
+                ) . ' (Copy)';
+            }
+
+            if (!copy($sourcePath, $newFilePath)) {
+                throw new RuntimeException(
+                    'Unable to create dataset copy.'
+                );
+            }
+
+            try {
+
+                $fileSize = filesize($newFilePath);
+
+                $stmt = $pdo->prepare("
+                    INSERT INTO datasets (
+                        user_id,
+                        file_name,
+                        dataset_name,
+                        original_filename,
+                        stored_filename,
+                        file_path,
+                        file_type,
+                        file_size,
+                        row_count,
+                        column_count,
+                        parent_dataset_id
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ");
+
+                $stmt->execute([
+                    $user['id'],
+                    $copyName,
+                    $copyName,
+                    $dataset['original_filename'],
+                    $newStoredFilename,
+                    'uploads/datasets/' . $newStoredFilename,
+                    'csv',
+                    $fileSize,
+                    $dataset['row_count'],
+                    $dataset['column_count'],
+                    $dataset['parent_dataset_id'] ?? $dataset['id']
+                ]);
+
+            } catch (Throwable $e) {
+
+                if (is_file($newFilePath)) {
+                    unlink($newFilePath);
+                }
+
+                throw $e;
+            }
+
+            header('Location: data_preparation.php?copied=1');
+            exit;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | RENAME DATASET
+        |--------------------------------------------------------------------------
+        */
+
+        elseif ($action === 'rename') {
 
             $newName = trim($_POST['new_name'] ?? '');
 
             if ($newName === '' || strlen($newName) > 255) {
-                $error = 'Dataset name must be between 1 and 255 characters.';
-            } else {
-                $stmt = $pdo->prepare("
-                    UPDATE datasets
-                    SET dataset_name = ?
-                    WHERE id = ? AND user_id = ?
-                ");
-
-                $stmt->execute([
-                    $newName,
-                    $datasetId,
-                    $user['id']
-                ]);
-
-                header('Location: data_preparation.php?renamed=1');
-                exit;
+                throw new RuntimeException(
+                    'Dataset name must be between 1 and 255 characters.'
+                );
             }
 
-        } elseif (in_array($action, [
+            $stmt = $pdo->prepare("
+                UPDATE datasets
+                SET dataset_name = ?
+                WHERE id = ? AND user_id = ?
+            ");
+
+            $stmt->execute([
+                $newName,
+                $datasetId,
+                $user['id']
+            ]);
+
+            header('Location: data_preparation.php?renamed=1');
+            exit;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | COLUMN OPERATIONS
+        |--------------------------------------------------------------------------
+        */
+
+        elseif (in_array($action, [
             'rename_column',
             'add_column',
             'delete_column'
         ], true)) {
 
             if (empty($dataset['parent_dataset_id'])) {
-                $error = 'Original datasets cannot be edited.';
-            } elseif (strtolower($dataset['file_type']) !== 'csv') {
-                $error = 'Only CSV datasets can be edited.';
-            } else {
-                $storedFilename = basename($dataset['stored_filename']);
-                $filePath = __DIR__ . '/uploads/datasets/' . $storedFilename;
+                throw new RuntimeException(
+                    'Original datasets cannot be edited. Please create an editable copy first.'
+                );
+            }
 
-                if (!is_file($filePath) || !is_readable($filePath)) {
-                    $error = 'Dataset file could not be found.';
-                } else {
-                    $input = fopen($filePath, 'r');
+            if (strtolower($dataset['file_type']) !== 'csv') {
+                throw new RuntimeException(
+                    'Only CSV datasets can be edited.'
+                );
+            }
 
-                    if (!$input) {
-                        $error = 'Unable to read dataset.';
-                    } else {
-                        $header = fgetcsv($input, 0, ',', '"', '\\');
+            $storedFilename = basename($dataset['stored_filename']);
 
-                        if ($header === false || count($header) === 0) {
-                            $error = 'Dataset header could not be found.';
-                            fclose($input);
-                        } else {
-                            if (isset($header[0])) {
-                                $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0]);
-                            }
+            $filePath = __DIR__ .
+                '/uploads/datasets/' .
+                $storedFilename;
 
-                            $oldColumnCount = count($header);
+            if (!is_file($filePath) || !is_readable($filePath)) {
+                throw new RuntimeException(
+                    'Dataset file could not be found.'
+                );
+            }
 
-                            if ($action === 'rename_column') {
-                                $columnIndex = filter_input(
-                                    INPUT_POST,
-                                    'column_index',
-                                    FILTER_VALIDATE_INT
-                                );
+            $header = prepReadCsvHeader($filePath);
 
-                                $newColumnName = trim($_POST['new_column_name'] ?? '');
+            $oldColumnCount = count($header);
 
-                                if (
-                                    $columnIndex === false ||
-                                    $columnIndex === null ||
-                                    $columnIndex < 0 ||
-                                    !isset($header[$columnIndex])
-                                ) {
-                                    $error = 'Invalid column selected.';
-                                } elseif (
-                                    $newColumnName === '' ||
-                                    strlen($newColumnName) > 255
-                                ) {
-                                    $error = 'Column name must be between 1 and 255 characters.';
-                                } else {
-                                    $duplicate = false;
+            $columnIndex = null;
 
-                                    foreach ($header as $index => $column) {
-                                        if (
-                                            $index !== $columnIndex &&
-                                            strcasecmp(trim((string)$column), $newColumnName) === 0
-                                        ) {
-                                            $duplicate = true;
-                                            break;
-                                        }
-                                    }
+            /*
+            |--------------------------------------------------------------------------
+            | RENAME COLUMN
+            |--------------------------------------------------------------------------
+            */
 
-                                    if ($duplicate) {
-                                        $error = 'A column with this name already exists.';
-                                    } else {
-                                        $header[$columnIndex] = $newColumnName;
-                                    }
-                                }
+            if ($action === 'rename_column') {
 
-                            } elseif ($action === 'add_column') {
-                                $newColumnName = trim($_POST['new_column_name'] ?? '');
+                $columnIndex = filter_input(
+                    INPUT_POST,
+                    'column_index',
+                    FILTER_VALIDATE_INT
+                );
 
-                                if (
-                                    $newColumnName === '' ||
-                                    strlen($newColumnName) > 255
-                                ) {
-                                    $error = 'Column name must be between 1 and 255 characters.';
-                                } else {
-                                    $duplicate = false;
+                $newColumnName = trim(
+                    $_POST['new_column_name'] ?? ''
+                );
 
-                                    foreach ($header as $column) {
-                                        if (strcasecmp(trim((string)$column), $newColumnName) === 0) {
-                                            $duplicate = true;
-                                            break;
-                                        }
-                                    }
+                if (
+                    $columnIndex === false ||
+                    $columnIndex === null ||
+                    $columnIndex < 0 ||
+                    !isset($header[$columnIndex])
+                ) {
+                    throw new RuntimeException(
+                        'Invalid column selected.'
+                    );
+                }
 
-                                    if ($duplicate) {
-                                        $error = 'A column with this name already exists.';
-                                    } else {
-                                        $header[] = $newColumnName;
-                                    }
-                                }
+                if (
+                    $newColumnName === '' ||
+                    strlen($newColumnName) > 255
+                ) {
+                    throw new RuntimeException(
+                        'Column name must be between 1 and 255 characters.'
+                    );
+                }
 
-                            } elseif ($action === 'delete_column') {
-                                $columnIndex = filter_input(
-                                    INPUT_POST,
-                                    'column_index',
-                                    FILTER_VALIDATE_INT
-                                );
+                foreach ($header as $index => $column) {
 
-                                if (
-                                    $columnIndex === false ||
-                                    $columnIndex === null ||
-                                    $columnIndex < 0 ||
-                                    !isset($header[$columnIndex])
-                                ) {
-                                    $error = 'Invalid column selected.';
-                                } elseif (count($header) <= 1) {
-                                    $error = 'You cannot delete the last remaining column.';
-                                } else {
-                                    array_splice($header, $columnIndex, 1);
-                                }
-                            }
-
-                            if ($error === '') {
-                                $tempPath = tempnam(__DIR__ . '/uploads/datasets', 'csv_');
-                                $output = $tempPath ? fopen($tempPath, 'w') : false;
-
-                                if (!$output) {
-                                    $error = 'Unable to prepare updated dataset.';
-                                } else {
-                                    fputcsv($output, $header, ',', '"', '\\');
-
-                                    while (($row = fgetcsv($input, 0, ',', '"', '\\')) !== false) {
-                                        if ($action === 'add_column') {
-                                            $row = array_slice($row, 0, $oldColumnCount);
-
-                                            while (count($row) < $oldColumnCount) {
-                                                $row[] = '';
-                                            }
-
-                                            $row[] = '';
-
-                                        } elseif ($action === 'delete_column') {
-                                            $row = array_slice($row, 0, $oldColumnCount);
-
-                                            while (count($row) < $oldColumnCount) {
-                                                $row[] = '';
-                                            }
-
-                                            array_splice($row, $columnIndex, 1);
-
-                                        } else {
-                                            $row = array_slice($row, 0, $oldColumnCount);
-
-                                            while (count($row) < $oldColumnCount) {
-                                                $row[] = '';
-                                            }
-                                        }
-
-                                        fputcsv($output, $row, ',', '"', '\\');
-                                    }
-
-                                    fclose($output);
-
-                                    if (!copy($tempPath, $filePath)) {
-                                        $error = 'Unable to save dataset changes.';
-                                    } else {
-                                        $newFileSize = filesize($filePath);
-                                        $newColumnCount = count($header);
-
-                                        $stmt = $pdo->prepare("
-                                            UPDATE datasets
-                                            SET file_size = ?, column_count = ?
-                                            WHERE id = ? AND user_id = ?
-                                        ");
-
-                                        $stmt->execute([
-                                            $newFileSize,
-                                            $newColumnCount,
-                                            $datasetId,
-                                            $user['id']
-                                        ]);
-
-                                        if ($action === 'add_column') {
-                                            $successRedirect = 'column_added=1';
-                                        } elseif ($action === 'delete_column') {
-                                            $successRedirect = 'column_deleted=1';
-                                        } else {
-                                            $successRedirect = 'column_renamed=1';
-                                        }
-
-                                        if (is_file($tempPath)) {
-                                            unlink($tempPath);
-                                        }
-
-                                        header(
-                                            'Location: data_preparation.php?edit=' .
-                                            (int)$datasetId . '&' . $successRedirect
-                                        );
-                                        exit;
-                                    }
-
-                                    if (is_file($tempPath)) {
-                                        unlink($tempPath);
-                                    }
-                                }
-                            }
-
-                            fclose($input);
-                        }
+                    if (
+                        $index !== $columnIndex &&
+                        strcasecmp(trim((string)$column), $newColumnName) === 0
+                    ) {
+                        throw new RuntimeException(
+                            'A column with this name already exists.'
+                        );
                     }
                 }
+
+                $header[$columnIndex] = $newColumnName;
             }
+
+            /*
+            |--------------------------------------------------------------------------
+            | ADD COLUMN
+            |--------------------------------------------------------------------------
+            */
+
+            elseif ($action === 'add_column') {
+
+                $newColumnName = trim(
+                    $_POST['new_column_name'] ?? ''
+                );
+
+                if (
+                    $newColumnName === '' ||
+                    strlen($newColumnName) > 255
+                ) {
+                    throw new RuntimeException(
+                        'Column name must be between 1 and 255 characters.'
+                    );
+                }
+
+                foreach ($header as $column) {
+
+                    if (
+                        strcasecmp(trim((string)$column), $newColumnName) === 0
+                    ) {
+                        throw new RuntimeException(
+                            'A column with this name already exists.'
+                        );
+                    }
+                }
+
+                $header[] = $newColumnName;
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | DELETE COLUMN
+            |--------------------------------------------------------------------------
+            */
+
+            elseif ($action === 'delete_column') {
+
+                $columnIndex = filter_input(
+                    INPUT_POST,
+                    'column_index',
+                    FILTER_VALIDATE_INT
+                );
+
+                if (
+                    $columnIndex === false ||
+                    $columnIndex === null ||
+                    $columnIndex < 0 ||
+                    !isset($header[$columnIndex])
+                ) {
+                    throw new RuntimeException(
+                        'Invalid column selected.'
+                    );
+                }
+
+                if (count($header) <= 1) {
+                    throw new RuntimeException(
+                        'You cannot delete the last remaining column.'
+                    );
+                }
+
+                array_splice($header, $columnIndex, 1);
+            }
+
+            prepUpdateCsv(
+                $filePath,
+                $header,
+                $action,
+                $columnIndex,
+                $oldColumnCount
+            );
+
+            $newFileSize = filesize($filePath);
+
+            $stmt = $pdo->prepare("
+                UPDATE datasets
+                SET file_size = ?,
+                    column_count = ?
+                WHERE id = ? AND user_id = ?
+            ");
+
+            $stmt->execute([
+                $newFileSize,
+                count($header),
+                $datasetId,
+                $user['id']
+            ]);
+
+            if ($action === 'add_column') {
+                $successRedirect = 'column_added=1';
+            } elseif ($action === 'delete_column') {
+                $successRedirect = 'column_deleted=1';
+            } else {
+                $successRedirect = 'column_renamed=1';
+            }
+
+            header(
+                'Location: data_preparation.php?edit=' .
+                (int)$datasetId . '&' . $successRedirect
+            );
+
+            exit;
         }
+
+    } catch (Throwable $e) {
+
+        $error = $e->getMessage();
+
     }
 }
 
-/* SUCCESS MESSAGES */
+/*
+|--------------------------------------------------------------------------
+| SUCCESS MESSAGES
+|--------------------------------------------------------------------------
+*/
 
 if (isset($_GET['copied'])) {
     $success = 'Editable copy created successfully!';
@@ -359,7 +525,11 @@ if (isset($_GET['column_deleted'])) {
     $success = 'Column deleted successfully!';
 }
 
-/* GET ALL USER DATASETS */
+/*
+|--------------------------------------------------------------------------
+| GET ALL USER DATASETS
+|--------------------------------------------------------------------------
+*/
 
 $stmt = $pdo->prepare("
     SELECT *
@@ -369,56 +539,75 @@ $stmt = $pdo->prepare("
 ");
 
 $stmt->execute([$user['id']]);
-$datasets = $stmt->fetchAll();
 
-/* GET SELECTED EDITABLE COPY HEADERS */
+$datasets = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+/*
+|--------------------------------------------------------------------------
+| GET SELECTED EDITABLE COPY
+|--------------------------------------------------------------------------
+*/
 
 $selectedDataset = null;
 $selectedHeaders = [];
 
-$editDatasetId = filter_input(INPUT_GET, 'edit', FILTER_VALIDATE_INT);
+$editDatasetId = filter_input(
+    INPUT_GET,
+    'edit',
+    FILTER_VALIDATE_INT
+);
 
 if ($editDatasetId && $editDatasetId > 0) {
+
     $stmt = $pdo->prepare("
         SELECT *
         FROM datasets
         WHERE id = ?
-        AND user_id = ?
-        AND parent_dataset_id IS NOT NULL
-        AND file_type = 'csv'
+          AND user_id = ?
+          AND parent_dataset_id IS NOT NULL
+          AND LOWER(file_type) = 'csv'
         LIMIT 1
     ");
 
-    $stmt->execute([$editDatasetId, $user['id']]);
-    $selectedDataset = $stmt->fetch();
+    $stmt->execute([
+        $editDatasetId,
+        $user['id']
+    ]);
+
+    $selectedDataset = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($selectedDataset) {
+
         $filename = basename($selectedDataset['stored_filename']);
-        $filePath = __DIR__ . '/uploads/datasets/' . $filename;
+
+        $filePath = __DIR__ .
+            '/uploads/datasets/' .
+            $filename;
 
         if (is_file($filePath) && is_readable($filePath)) {
-            $handle = fopen($filePath, 'r');
 
-            if ($handle) {
-                $selectedHeaders = fgetcsv($handle, 0, ',', '"', '\\') ?: [];
-
-                if (isset($selectedHeaders[0])) {
-                    $selectedHeaders[0] = preg_replace('/^\xEF\xBB\xBF/', '', $selectedHeaders[0]);
-                }
-
-                fclose($handle);
+            try {
+                $selectedHeaders = prepReadCsvHeader($filePath);
+            } catch (Throwable $e) {
+                $error = $e->getMessage();
             }
         }
     }
 }
 
-require 'data_management_header.php';
+/*
+|--------------------------------------------------------------------------
+| STANDARD VIZZY NAVBAR
+|--------------------------------------------------------------------------
+*/
+
+require __DIR__ . '/partials_header.php';
 ?>
 
 <style>
 .prep-page {
     max-width: 1150px;
-    margin: 30px auto;
+    margin: 20px auto;
     padding: 0 18px 35px;
 }
 
@@ -580,8 +769,8 @@ require 'data_management_header.php';
     border: 1px solid #e9cfdb;
     border-radius: 9px;
     font: inherit;
-    outline: none;
     min-width: 0;
+    outline: none;
 }
 
 .prep-form input:focus,
@@ -753,7 +942,9 @@ require 'data_management_header.php';
 
     <div class="prep-heading">
         <p class="eyebrow">DATA MANAGEMENT</p>
+
         <h1>Data Preparation</h1>
+
         <p class="muted">
             Organise, manage and prepare your uploaded datasets before
             performing data cleaning and business analytics.
@@ -772,10 +963,14 @@ require 'data_management_header.php';
         </div>
     <?php endif; ?>
 
+    <!-- INFORMATION -->
+
     <div class="prep-card">
+
         <h2>About Data Preparation</h2>
 
         <div class="prep-info">
+
             <div class="prep-info-icon">i</div>
 
             <p>
@@ -785,10 +980,15 @@ require 'data_management_header.php';
                 Your original dataset will remain unchanged when creating
                 an editable copy.
             </p>
+
         </div>
+
     </div>
 
+    <!-- DATASET LIST -->
+
     <div class="prep-card">
+
         <h2>Your Datasets</h2>
 
         <p class="prep-description">
@@ -796,20 +996,25 @@ require 'data_management_header.php';
             your dataset or manage its columns.
         </p>
 
-        <?php if (count($datasets) > 0): ?>
+        <?php if (!empty($datasets)): ?>
 
             <div class="prep-table-wrapper">
+
                 <table class="prep-table">
+
                     <thead>
+
                         <tr>
                             <th>Dataset Name</th>
                             <th>Format</th>
                             <th>Uploaded At</th>
                             <th>Actions</th>
                         </tr>
+
                     </thead>
 
                     <tbody>
+
                         <?php foreach ($datasets as $item): ?>
 
                             <?php
@@ -822,44 +1027,54 @@ require 'data_management_header.php';
                             );
 
                             $isEditableCopy = !empty($item['parent_dataset_id']);
+
+                            $displayName = $item['dataset_name']
+                                ?: pathinfo(
+                                    $item['file_name'] ?? 'Untitled Dataset',
+                                    PATHINFO_FILENAME
+                                );
                             ?>
 
                             <tr>
+
                                 <td>
+
                                     <strong>
-                                        <?= e(
-                                            $item['dataset_name']
-                                            ?: pathinfo(
-                                                $item['file_name'] ?? 'Untitled Dataset',
-                                                PATHINFO_FILENAME
-                                            )
-                                        ) ?>
+                                        <?= e($displayName) ?>
                                     </strong>
 
                                     <br>
 
                                     <?php if ($isEditableCopy): ?>
+
                                         <span class="dataset-type">
                                             Editable Copy
                                         </span>
+
                                     <?php else: ?>
+
                                         <span class="dataset-type">
                                             Original Dataset
                                         </span>
+
                                     <?php endif; ?>
+
                                 </td>
 
                                 <td>
+
                                     <span class="dataset-format">
                                         <?= strtoupper(e($datasetFormat)) ?>
                                     </span>
+
                                 </td>
 
                                 <td>
-                                    <?= e($item['created_at']) ?>
+                                    <?= e($item['created_at'] ?? '') ?>
                                 </td>
 
                                 <td>
+
                                     <div class="dataset-actions">
 
                                         <a
@@ -872,6 +1087,7 @@ require 'data_management_header.php';
                                         <?php if ($datasetFormat === 'csv'): ?>
 
                                             <form method="POST">
+
                                                 <input
                                                     type="hidden"
                                                     name="csrf_token"
@@ -890,9 +1106,13 @@ require 'data_management_header.php';
                                                     value="<?= (int)$item['id'] ?>"
                                                 >
 
-                                                <button type="submit" class="prep-btn">
+                                                <button
+                                                    type="submit"
+                                                    class="prep-btn"
+                                                >
                                                     Create Copy
                                                 </button>
+
                                             </form>
 
                                         <?php endif; ?>
@@ -902,6 +1122,7 @@ require 'data_management_header.php';
                                     <div class="dataset-manage">
 
                                         <details>
+
                                             <summary>
                                                 Rename Dataset
                                             </summary>
@@ -929,16 +1150,20 @@ require 'data_management_header.php';
                                                 <input
                                                     type="text"
                                                     name="new_name"
-                                                    value="<?= e($item['dataset_name']) ?>"
+                                                    value="<?= e($displayName) ?>"
                                                     maxlength="255"
                                                     required
                                                 >
 
-                                                <button type="submit" class="prep-btn">
+                                                <button
+                                                    type="submit"
+                                                    class="prep-btn"
+                                                >
                                                     Save
                                                 </button>
 
                                             </form>
+
                                         </details>
 
                                         <?php if (
@@ -947,37 +1172,52 @@ require 'data_management_header.php';
                                         ): ?>
 
                                             <div style="margin-top:12px;">
+
                                                 <a
                                                     href="data_preparation.php?edit=<?= (int)$item['id'] ?>"
                                                     class="prep-btn secondary"
                                                 >
                                                     Manage Columns
                                                 </a>
+
                                             </div>
 
                                         <?php endif; ?>
 
                                     </div>
+
                                 </td>
+
                             </tr>
 
                         <?php endforeach; ?>
+
                     </tbody>
+
                 </table>
+
             </div>
 
         <?php else: ?>
 
             <div class="prep-empty">
+
                 <p>No datasets uploaded yet.</p>
 
-                <a href="data_upload.php" class="prep-btn">
+                <a
+                    href="data_upload.php"
+                    class="prep-btn"
+                >
                     Upload Dataset
                 </a>
+
             </div>
 
         <?php endif; ?>
+
     </div>
+
+    <!-- COLUMN MANAGEMENT -->
 
     <?php if ($selectedDataset): ?>
 
@@ -987,7 +1227,9 @@ require 'data_management_header.php';
 
             <p class="prep-description">
                 Editable Dataset:
-                <strong><?= e($selectedDataset['dataset_name']) ?></strong>
+                <strong>
+                    <?= e($selectedDataset['dataset_name']) ?>
+                </strong>
             </p>
 
             <p class="prep-description">
@@ -995,68 +1237,31 @@ require 'data_management_header.php';
                 unwanted columns. Your original dataset will remain unchanged.
             </p>
 
-            <h3 style="margin-top:25px;">
-                Add New Column
-            </h3>
-
-            <form method="POST" class="add-column-form">
-
-                <input
-                    type="hidden"
-                    name="csrf_token"
-                    value="<?= e(csrf_token()) ?>"
-                >
-
-                <input
-                    type="hidden"
-                    name="action"
-                    value="add_column"
-                >
-
-                <input
-                    type="hidden"
-                    name="dataset_id"
-                    value="<?= (int)$selectedDataset['id'] ?>"
-                >
-
-                <input
-                    type="text"
-                    name="new_column_name"
-                    placeholder="Enter new column name"
-                    maxlength="255"
-                    required
-                >
-
-                <button type="submit" class="prep-btn">
-                    + Add Column
-                </button>
-
-            </form>
-
-            <p class="prep-description">
-                New columns will be added at the end of the dataset.
-                Existing rows will have empty values in the new column.
-            </p>
-
-            <hr style="border:none;border-top:1px solid #f0dce6;margin:25px 0;">
-
-            <h3>Existing Columns</h3>
-
-            <?php if (count($selectedHeaders) > 0): ?>
+            <?php if (!empty($selectedHeaders)): ?>
 
                 <div class="column-list">
 
-                    <?php foreach ($selectedHeaders as $index => $header): ?>
+                    <?php foreach ($selectedHeaders as $index => $column): ?>
 
                         <div class="column-item">
 
                             <div>
-                                <strong><?= e($header) ?></strong>
+
+                                <strong>
+                                    <?= e($column) ?>
+                                </strong>
+
                                 <br>
-                                <small>Column <?= $index + 1 ?></small>
+
+                                <small>
+                                    Column <?= $index + 1 ?>
+                                </small>
+
                             </div>
 
                             <div class="column-actions">
+
+                                <!-- RENAME COLUMN -->
 
                                 <form method="POST">
 
@@ -1087,20 +1292,25 @@ require 'data_management_header.php';
                                     <input
                                         type="text"
                                         name="new_column_name"
-                                        placeholder="New column name"
+                                        value="<?= e($column) ?>"
                                         maxlength="255"
                                         required
                                     >
 
-                                    <button type="submit" class="prep-btn">
+                                    <button
+                                        type="submit"
+                                        class="prep-btn secondary"
+                                    >
                                         Rename
                                     </button>
 
                                 </form>
 
+                                <!-- DELETE COLUMN -->
+
                                 <form
                                     method="POST"
-                                    onsubmit="return confirm('Are you sure you want to delete this column? This action cannot be undone.');"
+                                    onsubmit="return confirm('Delete this column permanently from the editable copy?');"
                                 >
 
                                     <input
@@ -1127,41 +1337,92 @@ require 'data_management_header.php';
                                         value="<?= (int)$index ?>"
                                     >
 
-                                    <button type="submit" class="prep-btn danger">
+                                    <button
+                                        type="submit"
+                                        class="prep-btn danger"
+                                    >
                                         Delete
                                     </button>
 
                                 </form>
 
                             </div>
+
                         </div>
 
                     <?php endforeach; ?>
 
                 </div>
 
+                <!-- ADD COLUMN -->
+
+                <h3 style="margin-top:25px;">
+                    Add New Column
+                </h3>
+
+                <form
+                    method="POST"
+                    class="add-column-form"
+                >
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="<?= e(csrf_token()) ?>"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="action"
+                        value="add_column"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="dataset_id"
+                        value="<?= (int)$selectedDataset['id'] ?>"
+                    >
+
+                    <input
+                        type="text"
+                        name="new_column_name"
+                        placeholder="Enter new column name"
+                        maxlength="255"
+                        required
+                    >
+
+                    <button
+                        type="submit"
+                        class="prep-btn"
+                    >
+                        + Add Column
+                    </button>
+
+                </form>
+
             <?php else: ?>
 
                 <p class="prep-description">
-                    No columns found in this dataset.
+                    No columns are available for this dataset.
                 </p>
 
             <?php endif; ?>
 
-            <br>
+            <div style="margin-top:25px;">
 
-            <a href="data_preparation.php" class="prep-btn secondary">
-                ← Back to Datasets
-            </a>
+                <a
+                    href="data_preparation.php"
+                    class="prep-btn secondary"
+                >
+                    Back to All Datasets
+                </a>
+
+            </div>
 
         </div>
 
     <?php endif; ?>
 
-    <a href="data_upload.php" class="prep-btn secondary">
-        ← Back to Upload Dataset
-    </a>
-
 </section>
 
-<?php require 'data_management_footer.php'; ?>
+<?php require __DIR__ . '/partials_footer.php'; ?>
