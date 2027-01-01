@@ -36,6 +36,82 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 require 'partials_header.php';
 ?>
+
+<link rel="stylesheet" href="styles/login.css">
+
+<style>
+/* Keep the login page centered without the authenticated sidebar offset. */
+.container {
+  width: min(100% - 36px, 1040px) !important;
+  max-width: 1040px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+.topbar .brand img {
+  content: url("vizzy-logo.jpeg");
+}
+
+/* =========================
+   CARDS & PANELS
+========================= */
+.auth-card,
+.content-card,
+.welcome-panel {
+  background: rgba(255, 255, 255, .97);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+.auth-card {
+  width: min(100%, 460px);
+  margin: 0 auto;
+  padding: clamp(26px, 4vw, 40px);
+}
+
+.content-card {
+  width: 100%;
+  padding: clamp(24px, 4vw, 38px);
+}
+
+.welcome-panel {
+  padding: clamp(28px, 5vw, 52px);
+  background: linear-gradient(120deg, #fff 35%, #fff0f6 100%);
+}
+
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.mini-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: 0 8px 25px rgba(126, 35, 75, .04);
+}
+
+.mini-card span:last-child {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.mini-icon {
+  color: var(--wine);
+  font-size: 24px;
+}
+
+</style>
+
 <section class="auth-card">
     <p class="eyebrow">GET STARTED</p>
     <h1>Create your account</h1>

@@ -21,6 +21,102 @@ $stmt->execute([$user['id']]);
 $notifications = $stmt->fetchAll();
 require 'partials_header.php';
 ?>
+
+<link rel="stylesheet" href="styles/notifications.css">
+
+<style>
+
+/* =========================
+   NOTIFICATIONS
+========================= */
+.content-card {
+  position: static;
+  width: 100%;
+  max-width: 780px;
+  margin: 24px auto 0;
+  padding: 24px 28px;
+}
+
+.notifications-list {
+  max-width: 780px;
+  width: 100%;
+  margin: 16px auto 0;
+  background: #fff;
+  border: 1px solid var(--line, #ece2e7);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.notification {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  width: 100%;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--line, #ece2e7);
+}
+
+.notification:last-child {
+  border-bottom: none;
+}
+
+.notification-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  flex: none;
+  background: var(--pink, #e11d74);
+  border-radius: 50%;
+}
+
+.notification.read .notification-dot {
+  background: #d9cbd2;
+}
+
+.notification-body {
+  flex: 1;
+  min-width: 0; 
+}
+
+.notification-body p {
+  margin: 2px 0 4px;
+  color: #806b76;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.notification-body small {
+  color: #a58b98;
+  font-size: 11px;
+}
+
+.notification-action {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.notification.read {
+  opacity: 0.72;
+}
+
+@media (max-width: 700px) {
+  .content-card {
+    max-width: 100%;
+    margin: 16px auto 0;
+    padding: 18px;
+  }
+
+  .notification {
+    gap: 8px;
+    padding: 9px 4px;
+  }
+}
+
+</style>
+
 <section class="content-card">
     <div class="section-heading"><div><p class="eyebrow">STAY UPDATED</p><h1>Notification Centre</h1></div>
     <?php if ($notifications): ?><form method="post"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="action" value="read_all"><button class="btn btn-light" type="submit">Mark all as read</button></form><?php endif; ?>
