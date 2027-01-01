@@ -1,412 +1,101 @@
-
 <?php
-require_once 'config.php';
-
-$user = require_login($pdo);
-$pageTitle = 'Templates';
-
-$templates = [
-    [
-        'key' => 'sales_overview',
-        'name' => 'Sales Overview',
-        'category' => 'Sales',
-        'desc' => 'Monitor total sales, revenue, orders and monthly performance.',
-        'charts' => 'Line chart · KPI cards · Bar chart'
-    ],
-    [
-        'key' => 'product_performance',
-        'name' => 'Product Performance',
-        'category' => 'Sales',
-        'desc' => 'Discover best-selling products, product mix and category contribution.',
-        'charts' => 'Pie chart · Horizontal bars · Ranking'
-    ],
-    [
-        'key' => 'revenue_finance',
-        'name' => 'Revenue & Profit',
-        'category' => 'Finance',
-        'desc' => 'Review monthly revenue, expenses, profit and loss trends.',
-        'charts' => 'Area chart · Waterfall · KPI cards'
-    ],
-    [
-        'key' => 'executive_summary',
-        'name' => 'Executive Summary',
-        'category' => 'Business',
-        'desc' => 'A high-level view of business health and key performance indicators.',
-        'charts' => 'KPI cards · Donut chart · Trend line'
-    ],
-    [
-        'key' => 'customer_insights',
-        'name' => 'Customer Insights',
-        'category' => 'Business',
-        'desc' => 'Understand customer segments, order patterns and purchase behaviour.',
-        'charts' => 'Pie chart · Funnel · Column chart'
-    ],
-    [
-        'key' => 'operations_report',
-        'name' => 'Operations Report',
-        'category' => 'Operations',
-        'desc' => 'Track order status, fulfilment and operational performance.',
-        'charts' => 'Flow chart · Stacked bars · KPI cards'
-    ]
-];
-
-require 'partials_header.php';
-?>
-
-<link rel="stylesheet" href="assets/dashboard.css">
-
-<style>
-
-/* =====================================
-   TEMPLATES PAGE - NO LEFT SIDEBAR
-===================================== */
-
-.vizzy-shell.templates-no-sidebar {
-    display: block !important;
-    width: 100% !important;
-    max-width: none !important;
-    min-height: 100vh;
-    box-sizing: border-box;
-}
-
-.templates-no-sidebar .side-nav {
-    display: none !important;
-}
-
-.templates-no-sidebar .dash-main {
-    display: block !important;
-    width: 100% !important;
-    max-width: none !important;
-    margin-left: 0 !important;
-    padding: 35px 45px 50px !important;
-    grid-column: 1 / -1 !important;
-    box-sizing: border-box;
-}
-
-/* TEMPLATE INTRO */
-
-.template-intro {
-    margin-top: 25px;
-}
-
-/* TEMPLATE GRID */
-
-.template-grid {
-    width: 100%;
-}
-
-/* RESPONSIVE */
-
-@media (max-width: 768px) {
-    .templates-no-sidebar .dash-main {
-        padding: 25px 18px 40px !important;
-    }
-}
-
-</style>
-
-<div class="vizzy-shell templates-no-sidebar">
-
-    <main class="dash-main">
-
-        <!-- PAGE HEADER -->
-
-        <div class="dash-topline">
-
-            <div>
-                <span class="crumb">WORKSPACE / TEMPLATES</span>
-
-                <h1>Dashboard Templates</h1>
-
-                <p class="subheading">
-                    Choose a layout and turn your business data into clear insights.
-                </p>
-            </div>
-
-        </div>
-
-        <!-- TEMPLATE INTRO -->
-
-        <div class="template-intro">
-
-            <div>
-                <span class="eyebrow">START WITH A SMARTER VIEW</span>
-
-                <h2>Find the right dashboard for your goals.</h2>
-
-                <p>
-                    Explore ready-made layouts for sales, products,
-                    finance and business performance. You can customise
-                    your dashboard after creating it.
-                </p>
-            </div>
-
-            <div class="template-intro-icon">▤</div>
-
-        </div>
-
-        <!-- TOOLBAR -->
-
-        <div class="template-toolbar">
-
-            <a class="btn-outline" href="sheetview/index.php">
-                ＋ Open SheetView
-            </a>
-
-            <div class="category-tabs" id="templateFilters">
-
-                <button class="category-tab active" data-category="All">
-                    All templates
-                </button>
-
-                <button class="category-tab" data-category="Sales">
-                    Sales
-                </button>
-
-                <button class="category-tab" data-category="Finance">
-                    Finance
-                </button>
-
-                <button class="category-tab" data-category="Business">
-                    Business
-                </button>
-
-                <button class="category-tab" data-category="Operations">
-                    Operations
-                </button>
-
-            </div>
-
-            <div class="search-wrap template-search">
-
-                <span>⌕</span>
-
-                <input
-                    id="templateSearch"
-                    type="search"
-                    placeholder="Search templates..."
-                >
-
-            </div>
-
-        </div>
-
-        <!-- TEMPLATE GRID -->
-
-        <div class="template-grid" id="templateGrid">
-
-            <?php foreach ($templates as $t): ?>
-
-                <article
-                    class="template-card"
-                    data-category="<?= e($t['category']) ?>"
-                    data-name="<?= e(strtolower($t['name'] . ' ' . $t['desc'])) ?>"
-                >
-
-                    <!-- PREVIEW -->
-
-                    <div class="template-preview preview-<?= e($t['key']) ?>">
-
-                        <div class="template-preview-top">
-
-                            <span>VIZZY ANALYTICS</span>
-
-                            <i></i>
-
-                        </div>
-
-                        <div class="template-mini-kpis">
-                            <b></b>
-                            <b></b>
-                            <b></b>
-                        </div>
-
-                        <div class="template-chart-area">
-
-                            <div class="template-line-chart">
-
-                                <svg
-                                    viewBox="0 0 220 75"
-                                    role="img"
-                                    aria-label="Decorative chart preview"
-                                >
-
-                                    <path
-                                        d="M2 60 C25 52 28 30 52 40 S82 54 105 28 S142 40 163 17 S195 22 218 4"
-                                        fill="none"
-                                        stroke="#a52a60"
-                                        stroke-width="3"
-                                        stroke-linecap="round"
-                                    />
-
-                                    <path
-                                        d="M2 60 C25 52 28 30 52 40 S82 54 105 28 S142 40 163 17 S195 22 218 4 L218 75 L2 75Z"
-                                        fill="rgba(237,134,176,.16)"
-                                    />
-
-                                </svg>
-
-                            </div>
-
-                            <div class="template-donut"></div>
-
-                        </div>
-
-                        <span class="preview-type">
-                            <?= e($t['charts']) ?>
-                        </span>
-
-                    </div>
-
-                    <!-- CARD CONTENT -->
-
-                    <div class="template-card-content">
-
-                        <div class="template-card-meta">
-
-                            <span class="template-category">
-                                <?= e($t['category']) ?>
-                            </span>
-
-                            <button
-                                type="button"
-                                class="preview-button"
-                                onclick="openTemplatePreview('<?= e($t['key']) ?>')"
-                            >
-                                Preview
-                            </button>
-
-                        </div>
-
-                        <h3><?= e($t['name']) ?></h3>
-
-                        <p><?= e($t['desc']) ?></p>
-
-                        <a
-                            class="btn-primary template-use"
-                            href="template_setup.php?template=<?= e($t['key']) ?>"
-                        >
-                            Use template <span>→</span>
-                        </a>
-
-                    </div>
-
-                </article>
-
-            <?php endforeach; ?>
-
-        </div>
-
-        <!-- EMPTY SEARCH RESULT -->
-
-        <div class="empty-panel" id="noTemplates" hidden>
-
-            <strong>No templates found</strong>
-
-            <p>
-                Try a different category or search term.
-            </p>
-
-        </div>
-
-    </main>
-
-</div>
-
-<!-- TEMPLATE PREVIEW MODAL -->
-
-<div class="modal-backdrop" id="templateModal" hidden>
-
-    <div class="template-modal">
-
-        <button
-            class="modal-close"
-            onclick="closeTemplatePreview()"
-        >×</button>
-
-        <span class="eyebrow">TEMPLATE PREVIEW</span>
-
-        <h2 id="modalTemplateTitle">Template</h2>
-
-        <p id="modalTemplateDesc"></p>
-
-        <div class="modal-preview">
-
-            <div class="mock-kpis">
-                <i></i>
-                <i></i>
-                <i></i>
-            </div>
-
-            <div class="mock-chart">
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-            </div>
-
-            <div class="mock-pie"></div>
-
-        </div>
-
-        <p class="modal-note">
-            This preview illustrates the dashboard layout.
-            Actual chart values will depend on the data connected
-            to your dashboard.
-        </p>
-
-        <button
-            class="btn-primary"
-            onclick="closeTemplatePreview()"
-        >
-            Close preview
-        </button>
-
+require_once __DIR__.'/config/app.php';
+$csrf = csrf_token();
+?><!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vizzy — Business Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body data-google-connected="<?= !empty($_SESSION['sheetview_google_token']) ? '1' : '0' ?>">
+<div class="vizzy-shell">
+<aside class="side-nav" aria-label="Main navigation">
+  <a class="side-brand" href="#home" aria-label="Vizzy home"><img src="assets/vizzy-logo.webp" alt="Vizzy Business Analytics"></a>
+  <div class="side-label">WORKSPACE</div>
+  <a class="side-link active" href="#home"><span>⌂</span> Overview</a>
+  <a class="side-link" href="#import"><span>＋</span> Import data</a>
+  <a class="side-link" href="#dashboardView"><span>▥</span> Analytics</a>
+  <div class="side-label">DISCOVER</div>
+  <a class="side-link" href="#features"><span>✦</span> Features</a>
+  <a class="side-link" href="#how"><span>ⓘ</span> How it works</a>
+  <div class="side-help"><strong>Need a hand?</strong><p>Import a spreadsheet and let Vizzy turn your data into useful insights.</p><a href="#import">Start analysing →</a></div>
+</aside>
+<div class="app-main">
+<main id="home" class="dash-main">
+  <?php if (($_GET['google'] ?? '') === 'connected'): ?><div class="message success" style="display:block;margin:16px auto;max-width:1100px">Google Account connected. Paste a private Google Sheets URL to import it.</div><?php elseif (($_GET['google'] ?? '') === 'denied'): ?><div class="message error" style="display:block;margin:16px auto;max-width:1100px">Google connection was cancelled.</div><?php elseif (($_GET['google'] ?? '') === 'disconnected'): ?><div class="message" style="display:block;margin:16px auto;max-width:1100px">Google Account disconnected.</div><?php endif; ?>
+  <section class="hero">
+    <div class="hero-copy">
+      <div class="eyebrow"><span class="pulse"></span> SPREADSHEET INTELLIGENCE, SIMPLIFIED</div>
+      <h1>Turn raw data into<br><em>clear decisions.</em></h1>
+      <p class="hero-lead">Connect a spreadsheet. SheetView analyses your data and builds an interactive business dashboard automatically.</p>
+      <div class="hero-points"><span>✓ No manual chart building</span><span>✓ Works with Excel, CSV & Google Sheets</span></div>
+      <a class="hero-link" href="#import">Build your first dashboard <b>↓</b></a>
     </div>
+    <div class="hero-visual" aria-label="Illustration of an analytics dashboard">
+      <div class="float-tag tag-top"><span class="tag-dot"></span> Analysis complete</div>
+      <div class="mock-window">
+        <div class="mock-head"><div class="mock-dots"><i></i><i></i><i></i></div><span>Business performance</span><span class="mock-live">● LIVE PREVIEW</span></div>
+        <div class="mock-kpis"><div><small>TOTAL REVENUE</small><b>RM 48,290</b><em>↗ 12.8%</em></div><div><small>ORDERS</small><b>1,284</b><em>↗ 8.2%</em></div></div>
+        <div class="mock-chart"><div class="mock-chart-title">Revenue overview <small>Last 6 months</small></div><div class="bars"><i style="height:36%"></i><i style="height:54%"></i><i style="height:43%"></i><i style="height:69%"></i><i style="height:61%"></i><i style="height:88%"></i><i style="height:76%"></i><i style="height:100%"></i></div><div class="bar-labels"><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span></div></div>
+        <div class="mock-bottom"><div><small>TOP CATEGORY</small><b>Electronics</b><span class="mini-track"><i></i></span></div><div><small>DATA QUALITY</small><b>98.4%</b><span class="mini-track green"><i></i></span></div></div>
+      </div>
+      <div class="float-tag tag-bottom">✦ Smart insights generated</div>
+    </div>
+  </section>
 
+  <section class="import-section" id="import">
+    <div class="section-kicker">01 / START WITH YOUR DATA</div>
+    <div class="section-heading"><div><h2>One spreadsheet away<br>from your next insight.</h2><p>Choose a source and let SheetView do the heavy lifting.</p></div><div class="privacy-note"><span>⌑</span><div><b>Your workspace</b><small>Data is processed by your local SheetView app.</small></div></div></div>
+    <div class="import-card">
+      <div class="source-tabs"><button class="source-tab active" data-tab="file">▤ &nbsp; Upload file</button><button class="source-tab" data-tab="google">◉ &nbsp; Google Sheets URL</button><span class="source-hint">EXCEL · CSV · GOOGLE SHEETS</span></div>
+      <div id="filePane" class="source-pane">
+        <label class="dropzone" id="dropzone"><input type="file" id="fileInput" accept=".xlsx,.xls,.csv"><span class="upload-icon">↑</span><b>Drop your spreadsheet here</b><span>or <u>browse files</u> from your device</span><small>Supports .xlsx, .xls and .csv · Maximum 10 MB</small></label>
+      </div>
+      <div id="googlePane" class="source-pane hidden">
+        <div class="google-connect"><div class="google-symbol">G</div><div><b>Import from Google Sheets</b><small>Connect your Google Account to import private spreadsheets, or use a public sheet URL.</small></div></div>
+        <div class="url-row" style="margin-bottom:14px;align-items:center;gap:10px;flex-wrap:wrap">
+          <?php if (!empty($_SESSION['sheetview_google_token'])): ?>
+            <span class="helper" style="margin:0;color:#16845b">● Google Account connected</span>
+            <form method="post" action="google/disconnect.php" style="margin:0"><input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES) ?>"><button class="outline-btn" type="submit">Disconnect</button></form>
+          <?php else: ?>
+            <a class="outline-btn" href="google/connect.php">Connect Google Account ↗</a>
+          <?php endif; ?>
+        </div>
+        <label class="field-label" for="sheetUrl">Spreadsheet URL</label><div class="url-row"><input id="sheetUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/..."><button class="outline-btn" id="connectBtn">Use this sheet ↗</button></div>
+        <p class="helper">For private sheets, connect your Google Account first, then paste its spreadsheet URL below. Public URL import remains available without signing in.</p>
+      </div>
+      <div class="import-bottom"><label class="field-label" for="dashboardTitle">Dashboard name</label><input class="title-input" id="dashboardTitle" value="Business overview" maxlength="180"><button class="generate-btn" id="generateHint" type="button">✦ &nbsp; Generate dashboard</button></div>
+      <div id="message" class="message" role="status"></div>
+    </div>
+    <div class="trust-row"><span>Built for everyday business data</span><i></i><span>Automatic analysis</span><i></i><span>Interactive visualisations</span><i></i><span>Saved in your workspace</span></div>
+  </section>
+
+  <section id="dashboardView" class="dashboard-section hidden">
+    <div class="dash-top"><div><div class="section-kicker">02 / YOUR GENERATED DASHBOARD</div><h2 id="dashTitle">Business overview</h2><p id="dashMeta" class="muted"></p></div><div class="dash-buttons"><button class="outline-btn" id="refreshBtn">↻ Refresh data</button><button class="outline-btn" id="exportCsvBtn">↓ Export CSV</button><button class="solid-btn" id="saveConfigBtn">Save dashboard</button></div></div>
+    <div id="insights" class="insight-strip"></div>
+    <div class="filter-bar"><div><b>Dashboard controls</b><small>Change how your data is grouped and displayed.</small></div><label>Metric <select id="metricSelect"></select></label><label>Group by <select id="categorySelect"></select></label><label>Chart <select id="chartTypeSelect"><option value="bar">Bar</option><option value="line">Line</option></select></label><label>Filter <input id="categoryFilter" placeholder="Type to filter…" /></label></div>
+    <div class="kpi-grid" id="kpis"></div>
+    <div class="chart-grid"><article class="dash-card chart-wide"><div class="card-heading"><div><h3 id="mainChartTitle">Performance overview</h3><p>Aggregated values from your selected fields</p></div><span class="chart-badge">AUTO CHART</span></div><div class="chart-area"><canvas id="mainChart"></canvas></div></article><article class="dash-card"><div class="card-heading"><div><h3 id="shareChartTitle">Category distribution</h3><p>Number of records by category</p></div></div><div class="chart-area"><canvas id="shareChart"></canvas></div></article></div>
+    <article class="dash-card data-card"><div class="table-heading"><div><h3>Explore your data</h3><p id="tableMeta">Imported rows</p></div><input type="search" id="tableSearch" placeholder="Search all columns…"></div><div class="table-wrap"><table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div><div class="table-foot" id="tableFoot"></div></article>
+  </section>
+
+  <section class="features-section" id="features"><div class="section-kicker">03 / BUILT TO DO MORE</div><h2>More than charts.<br><em>A smarter way to work with data.</em></h2><div class="feature-grid">
+    <article><span>◫</span><h3>Automatic data detection</h3><p>Identify numeric, text and date columns to help build a useful dashboard from the data you already have.</p></article>
+    <article><span>✦</span><h3>Smart insights</h3><p>Highlight totals, averages, top categories and data-quality issues without manually checking every row.</p></article>
+    <article><span>⌁</span><h3>Interactive exploration</h3><p>Switch metrics, change chart types, filter categories and search records in one workspace.</p></article>
+    <article><span>◉</span><h3>Google Sheets ready</h3><p>Import shareable Google Sheets URLs now, with an OAuth connection path for private spreadsheets.</p></article>
+    <article><span>▣</span><h3>Save and revisit</h3><p>Keep dashboard data and settings in your local MySQL database so you can reopen your work.</p></article>
+    <article><span>⇩</span><h3>Export your data</h3><p>Download the processed dataset as CSV for reporting or further analysis.</p></article>
+  </div></section>
+  <section class="how-section" id="how"><div class="section-kicker">04 / HOW IT WORKS</div><h2>From spreadsheet to insight<br>in three simple steps.</h2><div class="steps"><div><b>01</b><h3>Connect</h3><p>Upload Excel or CSV, or paste a Google Sheets URL.</p></div><div><b>02</b><h3>Analyse</h3><p>SheetView detects fields, checks data quality and calculates useful metrics.</p></div><div><b>03</b><h3>Explore</h3><p>View charts, filter records, save your dashboard and export data.</p></div></div></section>
+</main>
+<footer class="app-footer"><a class="brand footer-brand" href="#home"><span class="brand-mark">S</span><span>SheetView<small>SMART SPREADSHEET ANALYTICS</small></span></a><span>Turn data into decisions.</span><span>© 2026 SheetView · Local development edition</span></footer>
 </div>
-
-<script>
-
-const templateInfo = <?= json_encode(
-    array_column($templates, null, 'key'),
-    JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
-) ?>;
-
-function openTemplatePreview(key) {
-
-    const t = templateInfo[key];
-
-    if (!t) return;
-
-    document.getElementById('modalTemplateTitle').textContent = t.name;
-
-    document.getElementById('modalTemplateDesc').textContent =
-        t.desc + ' Included visualisations: ' + t.charts + '.';
-
-    document.getElementById('templateModal').hidden = false;
-
-}
-
-function closeTemplatePreview() {
-
-    document.getElementById('templateModal').hidden = true;
-
-}
-
-document.getElementById('templateModal').addEventListener('click', function(e) {
-
-    if (e.target.id === 'templateModal') {
-        closeTemplatePreview();
-    }
-
-});
-
-</script>
-
-<script src="assets/dashboard.js"></script>
-
-<?php require 'partials_footer.php'; ?>
+</div>
+<script>window.SHEETVIEW_CSRF = <?= json_encode($csrf) ?>;</script>
+<script src="assets/app.js"></script>
+</body></html>
