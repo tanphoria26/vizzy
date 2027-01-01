@@ -393,6 +393,146 @@ ksort($dateSales);
 $dateLabels = array_keys($dateSales);
 $dateValues = array_values($dateSales);
 
+// AUTOMATIC CATEGORY SLICERS (date/time and identifier columns are excluded)
+$slicerColumns = [];
+foreach ($headers as $header) {
+    $headerLower = strtolower(trim((string)$header));
+    if ($headerLower === '' || preg_match('/(^|[^a-z])(date|time|month|year|timestamp|id|uuid|email|phone|url|address|description|notes?)([^a-z]|$)/i', $headerLower)) {
+        continue;
+    }
+
+    $uniqueValues = [];
+    $nonEmptyCount = 0;
+    $allNumeric = true;
+    foreach ($rows as $row) {
+        $value = trim((string)($row[$header] ?? ''));
+        if ($value === '') continue;
+        $nonEmptyCount++;
+        $uniqueValues[$value] = true;
+        if (!is_numeric(str_replace([',', 'RM', '$', ' '], '', $value))) $allNumeric = false;
+        if (count($uniqueValues) > 30) break;
+    }
+
+    $uniqueCount = count($uniqueValues);
+    if ($uniqueCount >= 2 && $uniqueCount <= 30 && !$allNumeric && $nonEmptyCount > 0 && ($uniqueCount / max(1, $nonEmptyCount)) <= 0.8) {
+        $slicerColumns[] = [
+            'name' => $header,
+            'values' => array_keys($uniqueValues)
+        ];
+    }
+}
+
+// ==================================================
+// DYNAMIC CHART DEFINITIONS - BUILT FROM THIS DATASET
+// ==================================================
+// Each useful dataset field gets its own chart. Identifier-like columns are
+// intentionally skipped because charting unique IDs/emails/phone numbers is
+// not meaningful. Numeric fields are analysed by a categorical dimension.
+$dynamicChartDefinitions = [];
+$excludedAnalyticalHeaders = [];
+$dimensionCandidates = array_values(array_filter(
+    [$productCol, $categoryCol, $regionCol],
+    function ($column) { return $column !== null; }
+));
+$primaryDimension = $dimensionCandidates[0] ?? null;
+
+$costCol = findColumn($headers, [
+    'total cost', 'unit cost', 'purchase cost', 'cost of goods', 'cogs', 'cost'
+]);
+$costIsUnit = $costCol && stripos($costCol, 'unit') !== false;
+
+foreach ($headers as $header) {
+    $headerName = trim((string)$header);
+    if ($headerName === '') continue;
+
+    // Unique identifiers and contact details are not useful chart dimensions.
+    if (preg_match('/(^|[^a-z])(id|uuid|email|phone|mobile|url|address|postcode|postal code)([^a-z]|$)/i', $headerName)) {
+        $excludedAnalyticalHeaders[] = $headerName;
+        continue;
+    }
+
+    $values = [];
+    $numericCount = 0;
+    $dateCount = 0;
+    $nonEmptyCount = 0;
+    foreach ($rows as $row) {
+        $raw = trim((string)($row[$headerName] ?? ''));
+        if ($raw === '') continue;
+        $nonEmptyCount++;
+        $values[$raw] = true;
+        $clean = str_replace([',', 'RM', '$', '£', '€', ' '], '', $raw);
+        if ($clean !== '' && is_numeric($clean)) $numericCount++;
+        if (preg_match('/\d{1,4}[-\/.]\d{1,2}([-\/.]\d{1,4})?/', $raw) && strtotime($raw) !== false) $dateCount++;
+    }
+
+    if ($nonEmptyCount === 0) continue;
+
+    $headerLooksDate = preg_match('/date|month|year|time|timestamp/i', $headerName);
+    $isDate = $headerLooksDate || ($dateCount / $nonEmptyCount >= 0.75);
+    $isNumeric = !$isDate && ($numericCount / $nonEmptyCount >= 0.75);
+    $uniqueCount = count($values);
+
+    if ($isDate) {
+        $dynamicChartDefinitions[] = [
+            'column' => $headerName,
+            'dimension' => $headerName,
+            'metric' => $revenueCol,
+            'kind' => 'date',
+            'title' => ($revenueCol ? 'Sales Trend by ' : 'Records Over ') . $headerName,
+            'label' => $revenueCol ? 'Total Sales' : 'Number of Records'
+        ];
+        continue;
+    }
+
+    if ($isNumeric) {
+        // Numeric measure chart: sum the measure by the most useful category.
+        $dimension = $primaryDimension;
+        if (!$dimension) {
+            // Fall back to a value-frequency chart for numeric-only datasets.
+            $dimension = $headerName;
+            $kind = 'numeric_frequency';
+        } else {
+            $kind = 'numeric_measure';
+        }
+        $dynamicChartDefinitions[] = [
+            'column' => $headerName,
+            'dimension' => $dimension,
+            'metric' => $headerName,
+            'kind' => $kind,
+            'title' => $headerName . ($kind === 'numeric_frequency' ? ' Distribution' : ' by ' . $dimension),
+            'label' => $kind === 'numeric_frequency' ? 'Number of Records' : 'Total ' . $headerName
+        ];
+        continue;
+    }
+
+    // Categorical fields with excessive unique values are usually free text.
+    if ($uniqueCount > 40 || ($uniqueCount / max(1, $nonEmptyCount)) > 0.85) {
+        $excludedAnalyticalHeaders[] = $headerName;
+        continue;
+    }
+
+    $dynamicChartDefinitions[] = [
+        'column' => $headerName,
+        'dimension' => $headerName,
+        'metric' => $revenueCol,
+        'kind' => 'category',
+        'title' => ($revenueCol ? 'Sales by ' : 'Records by ') . $headerName,
+        'label' => $revenueCol ? 'Total Sales' : 'Number of Records'
+    ];
+}
+
+// Add a real gross sales margin chart only when both sales and cost columns exist.
+if ($revenueCol && $costCol) {
+    $dynamicChartDefinitions[] = [
+        'column' => '__sales_margin__',
+        'dimension' => $primaryDimension ?: ($productCol ?: $categoryCol ?: $regionCol),
+        'metric' => '__sales_margin__',
+        'kind' => 'margin',
+        'title' => 'Sales Margin by ' . ($primaryDimension ?: 'Record'),
+        'label' => 'Sales Margin (%)'
+    ];
+}
+
 // BUILDER CONFIGURATION
 $chartConfig = $config['main_chart'] ?? [];
 
@@ -479,6 +619,27 @@ require 'partials_header.php';
     font-size: 16px;
     margin: 0 0 14px;
 }
+
+.analytics-chart .chart-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.analytics-chart .chart-card-header h3 { margin: 0; }
+.vizzy-remove-chart {
+    flex: 0 0 auto;
+    border: 1px solid #f0cbd8;
+    background: #fff5f8;
+    color: #9f2457;
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.vizzy-remove-chart:hover { background: #9f2457; color: #fff; }
 
 .analytics-chart canvas {
     width: 100% !important;
@@ -601,6 +762,45 @@ require 'partials_header.php';
     gap: 8px;
     align-items: center;
 }
+
+/* CSV CATEGORY SLICERS */
+.vizzy-slicer-panel {
+    background: #fff;
+    border: 1px solid #eee8ef;
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.04);
+}
+.vizzy-slicer-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.vizzy-slicer-heading h3 { margin: 0 0 5px; color: #514957; font-size: 16px; }
+.vizzy-slicer-heading p { margin: 0; color: #827b88; font-size: 13px; }
+.vizzy-slicer-heading button {
+    border: 1px solid #9f2457; border-radius: 8px; padding: 9px 13px;
+    background: #fff; color: #9f2457; cursor: pointer; white-space: nowrap;
+}
+.vizzy-slicer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.vizzy-slicer { display: block; min-width: 0; }
+.vizzy-slicer span { display: block; margin-bottom: 6px; color: #514957; font-size: 13px; font-weight: 600; }
+.vizzy-slicer select { width: 100%; padding: 10px; border: 1px solid #e8dce4; border-radius: 8px; background: #fffafd; color: #514957; }
+
+.vizzy-crossfilter-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    flex-wrap: wrap; margin: 0 0 16px; padding: 10px 13px;
+    border: 1px solid #eadde5; border-radius: 9px; background: #fffafd;
+}
+.vizzy-crossfilter-bar p { margin: 0; color: #756b77; font-size: 13px; }
+.vizzy-crossfilter-bar button {
+    border: 1px solid #9f2457; border-radius: 8px; padding: 8px 12px;
+    background: #9f2457; color: #fff; cursor: pointer; white-space: nowrap;
+}
+.vizzy-crossfilter-bar button:disabled { opacity: .45; cursor: not-allowed; }
 
 @media(max-width: 800px) {
     .analytics-kpis {
@@ -738,7 +938,37 @@ require 'partials_header.php';
 
                 <div class="analytics-header">
                     <h2><?= e($dashboard['title']) ?></h2>
-                    <p><?= count($rows) ?> records analysed automatically</p>
+                    <p><span id="filteredRecordCount"><?= count($rows) ?></span> records analysed automatically</p>
+                </div>
+
+                <?php if ($slicerColumns): ?>
+                <section class="vizzy-slicer-panel" aria-label="Dataset filters">
+                    <div class="vizzy-slicer-heading">
+                        <div>
+                            <h3>Filter your data</h3>
+                            <p>Filters are generated automatically from categories in your uploaded CSV.</p>
+                        </div>
+                        <button type="button" id="resetSlicersBtn">Reset Filters</button>
+                    </div>
+                    <div class="vizzy-slicer-grid" id="vizzySlicerGrid">
+                        <?php foreach ($slicerColumns as $index => $slicer): ?>
+                            <label class="vizzy-slicer">
+                                <span><?= e($slicer['name']) ?></span>
+                                <select class="vizzy-slicer-select" data-column="<?= e($slicer['name']) ?>">
+                                    <option value="">All <?= e($slicer['name']) ?></option>
+                                    <?php foreach ($slicer['values'] as $value): ?>
+                                        <option value="<?= e($value) ?>"><?= e($value) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+                <?php endif; ?>
+
+                <div class="vizzy-crossfilter-bar" aria-live="polite">
+                    <p id="vizzyCrossfilterStatus">Tip: Click a chart segment or bar to filter the whole dashboard.</p>
+                    <button type="button" id="clearChartSelectionBtn" disabled>Clear Selection</button>
                 </div>
 
                 <!-- AUTOMATIC KPI CARDS -->
@@ -746,22 +976,22 @@ require 'partials_header.php';
 
                     <article class="analytics-kpi">
                         <small>Total Orders</small>
-                        <strong><?= number_format($totalOrders) ?></strong>
+                        <strong id="kpiTotalOrders"><?= number_format($totalOrders) ?></strong>
                     </article>
 
                     <article class="analytics-kpi">
                         <small>Total Sales</small>
-                        <strong>RM <?= number_format($totalRevenue, 2) ?></strong>
+                        <strong id="kpiTotalRevenue">RM <?= number_format($totalRevenue, 2) ?></strong>
                     </article>
 
                     <article class="analytics-kpi">
                         <small>Top Category</small>
-                        <strong><?= e($topCategory) ?></strong>
+                        <strong id="kpiTopCategory"><?= e($topCategory) ?></strong>
                     </article>
 
                     <article class="analytics-kpi">
                         <small>Average Sales / Order</small>
-                        <strong>RM <?= number_format($averageOrderValue, 2) ?></strong>
+                        <strong id="kpiAverageOrder">RM <?= number_format($averageOrderValue, 2) ?></strong>
                     </article>
 
                 </div>
@@ -802,6 +1032,29 @@ require 'partials_header.php';
                         <canvas id="regionChart"></canvas>
                     </section>
                     <?php endif; ?>
+
+                    <section class="analytics-chart wide" id="dynamicInsightsPanel">
+                        <h3>Automatic Dataset Insights</h3>
+                        <p style="color:#827b88;font-size:13px;margin:-5px 0 16px;">
+                            VIZZY analyses each useful column in the uploaded file. Charts change automatically when you upload a different dataset.
+                        </p>
+                        <div class="analytics-grid" id="dynamicChartsGrid">
+                            <?php foreach ($dynamicChartDefinitions as $dynamicIndex => $definition): ?>
+                                <section class="analytics-chart">
+                                    <h3><?= e($definition['title']) ?></h3>
+                                    <canvas id="dynamicChart<?= (int)$dynamicIndex ?>"></canvas>
+                                </section>
+                            <?php endforeach; ?>
+                            <?php if (!$dynamicChartDefinitions): ?>
+                                <p style="color:#827b88;">No suitable columns were found for automatic chart generation.</p>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ($excludedAnalyticalHeaders): ?>
+                            <p style="color:#827b88;font-size:12px;margin:14px 0 0;">
+                                Identifier/free-text columns not charted: <?= e(implode(', ', array_unique($excludedAnalyticalHeaders))) ?>. These remain available in Dataset Preview.
+                            </p>
+                        <?php endif; ?>
+                    </section>
 
                     <section class="analytics-chart wide">
                         <h3>Dataset Preview</h3>
@@ -859,6 +1112,12 @@ document.addEventListener('DOMContentLoaded', function () {
         JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
     ) ?>;
 
+    const savedHiddenCharts = <?= json_encode(
+        $config['hidden_charts'] ?? [],
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+    ) ?>;
+    const hiddenCharts = new Set(Array.isArray(savedHiddenCharts) ? savedHiddenCharts : []);
+
     const dashboardId = <?= json_encode((int)$dashboard['id']) ?>;
 
     const originalConfig = <?= json_encode(
@@ -874,6 +1133,20 @@ document.addEventListener('DOMContentLoaded', function () {
     const dashboardCategory = <?= json_encode(
         $dashboard['template_key'] ?? 'sales'
     ) ?>;
+
+    // Original uploaded CSV records power every slicer and filtered visual.
+    const sourceRows = <?= json_encode($rows, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+    const dataHeaders = <?= json_encode($headers, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+    const dataColumns = <?= json_encode([
+        'product' => $productCol,
+        'region' => $regionCol,
+        'category' => $categoryCol,
+        'quantity' => $quantityCol,
+        'revenue' => $revenueCol,
+        'date' => $dateCol,
+        'order' => $orderCol,
+        'cost' => $costCol
+    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
 
     const chartInstancesPalette = [
         '#9f2457',
@@ -1441,6 +1714,473 @@ document.addEventListener('DOMContentLoaded', function () {
     <?php endif; ?>
 
     // =====================================
+    // POWER BI-STYLE CROSS-FILTERING + HIGHLIGHTING
+    // =====================================
+    const slicerSelects = Array.from(document.querySelectorAll('.vizzy-slicer-select'));
+    const chartFilters = {};
+
+    const crossfilterDimensions = {
+        productChart: () => dataColumns.product,
+        quantityChart: () => dataColumns.product,
+        dateChart: () => dataColumns.date
+    };
+
+    // Definitions are generated server-side from the actual uploaded file.
+    const dynamicChartDefinitions = <?= json_encode(
+        $dynamicChartDefinitions,
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE
+    ) ?>;
+    const dynamicChartInstances = {};
+    const dynamicCostIsUnit = <?= json_encode((bool)$costIsUnit) ?>;
+
+    function dynamicNumber(value) {
+        if (value === null || value === undefined || String(value).trim() === '') return 0;
+        const n = parseFloat(String(value).replace(/[^0-9.\-]/g, ''));
+        return Number.isFinite(n) ? n : 0;
+    }
+
+    function getRowsForDynamicChart(definition) {
+        const filters = { ...getSlicerFilters(), ...chartFilters };
+        // Keep the clicked chart's own dimension visible so it can highlight
+        // the selected category instead of collapsing to one bar.
+        if (definition.dimension) delete filters[definition.dimension];
+        return sourceRows.filter(row => Object.entries(filters).every(([column, value]) =>
+            String(row[column] ?? '').trim() === String(value).trim()
+        ));
+    }
+
+    function buildDynamicChartData(definition, rows) {
+        const totals = {};
+        const dimension = definition.dimension;
+        if (!dimension) return { labels: [], values: [] };
+
+        rows.forEach((row, index) => {
+            let label = String(row[dimension] ?? '').trim() || 'Other';
+            let value = 1;
+
+            if (definition.kind === 'margin') {
+                const sales = dynamicNumber(row[dataColumns.revenue]);
+                const cost = dynamicNumber(row[dataColumns.cost]) * (dynamicCostIsUnit ? dynamicNumber(row[dataColumns.quantity]) : 1);
+                if (sales <= 0) return;
+                if (!totals[label]) totals[label] = { sales: 0, cost: 0 };
+                totals[label].sales += sales;
+                totals[label].cost += cost;
+                return;
+            }
+
+            if (definition.kind === 'numeric_frequency') {
+                label = String(row[definition.column] ?? '').trim() || '0';
+                value = 1;
+            } else if (definition.metric) {
+                value = dynamicNumber(row[definition.metric]);
+            }
+
+            totals[label] = (totals[label] || 0) + value;
+        });
+
+        let entries;
+        if (definition.kind === 'margin') {
+            entries = Object.entries(totals).map(([label, values]) => [
+                label,
+                values.sales > 0 ? ((values.sales - values.cost) / values.sales) * 100 : 0
+            ]);
+        } else {
+            entries = Object.entries(totals);
+        }
+
+        if (definition.kind === 'date') entries.sort((a, b) => a[0].localeCompare(b[0]));
+        else entries.sort((a, b) => b[1] - a[1]);
+        if (entries.length > 15) entries = entries.slice(0, 15);
+        return { labels: entries.map(item => item[0]), values: entries.map(item => item[1]) };
+    }
+
+    function renderDynamicCharts() {
+        dynamicChartDefinitions.forEach((definition, index) => {
+            const canvas = document.getElementById('dynamicChart' + index);
+            if (!canvas) return;
+            const initial = buildDynamicChartData(definition, sourceRows);
+            if (!initial.labels.length) {
+                const section = canvas.closest('.analytics-chart');
+                if (section) section.style.display = 'none';
+                return;
+            }
+            const color = chartInstancesPalette[index % chartInstancesPalette.length];
+            dynamicChartInstances['dynamicChart' + index] = new Chart(canvas, {
+                type: definition.kind === 'date' ? 'line' : 'bar',
+                data: {
+                    labels: initial.labels,
+                    datasets: [{
+                        label: definition.label,
+                        data: initial.values,
+                        backgroundColor: initial.labels.map(() => color),
+                        borderColor: initial.labels.map(() => color),
+                        borderWidth: 1.5,
+                        borderRadius: 4,
+                        fill: false,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    onClick: (event, active) => {
+                        if (!active || !active.length) return;
+                        const label = dynamicChartInstances['dynamicChart' + index]?.data.labels[active[0].index];
+                        if (label === undefined || !definition.dimension) return;
+                        applyChartFilter(definition.dimension, label);
+                    },
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: definition.kind !== 'margin' } }
+                }
+            });
+        });
+    }
+
+    function refreshDynamicCharts() {
+        dynamicChartDefinitions.forEach((definition, index) => {
+            const chart = dynamicChartInstances['dynamicChart' + index];
+            if (!chart) return;
+            const rows = getRowsForDynamicChart(definition);
+            const result = buildDynamicChartData(definition, rows);
+            const selected = definition.dimension ? chartFilters[definition.dimension] : null;
+            const base = chartInstancesPalette[index % chartInstancesPalette.length];
+            chart.data.labels = result.labels;
+            chart.data.datasets[0].data = result.values;
+            chart.data.datasets[0].backgroundColor = result.labels.map(label =>
+                selected && String(label) !== String(selected) ? base + '45' : base
+            );
+            chart.data.datasets[0].borderColor = result.labels.map(label =>
+                selected && String(label) === String(selected) ? '#222222' : base
+            );
+            chart.data.datasets[0].borderWidth = result.labels.map(label =>
+                selected && String(label) === String(selected) ? 3 : 1.5
+            );
+            chart.update();
+        });
+    }
+
+    renderDynamicCharts();
+
+    // Per-chart remove controls. Hidden charts are remembered when Save Changes is used.
+    function setupChartRemoveButtons() {
+        const mainGrid = document.querySelector('main .analytics-grid') || document.querySelector('.analytics-grid');
+        let restoreButton = document.getElementById('restoreRemovedChartsBtn');
+        if (mainGrid && !restoreButton) {
+            restoreButton = document.createElement('button');
+            restoreButton.type = 'button';
+            restoreButton.id = 'restoreRemovedChartsBtn';
+            restoreButton.className = 'vizzy-remove-chart';
+            restoreButton.textContent = '↻ Restore removed charts';
+            restoreButton.style.margin = '0 0 12px auto';
+            restoreButton.style.display = hiddenCharts.size ? 'block' : 'none';
+            mainGrid.parentNode.insertBefore(restoreButton, mainGrid);
+            restoreButton.addEventListener('click', () => {
+                hiddenCharts.clear();
+                document.querySelectorAll('.analytics-chart canvas').forEach(canvas => {
+                    const card = canvas.closest('.analytics-chart');
+                    if (card) card.style.display = '';
+                });
+                restoreButton.style.display = 'none';
+            });
+        }
+
+        document.querySelectorAll('.analytics-chart').forEach(section => {
+            const canvas = section.querySelector(':scope > canvas, canvas');
+            if (!canvas || section.id === 'dynamicInsightsPanel') return;
+            const chartKey = canvas.id;
+            if (!chartKey) return;
+
+            if (hiddenCharts.has(chartKey)) section.style.display = 'none';
+
+            const heading = section.querySelector(':scope > h3');
+            if (!heading || section.querySelector('.vizzy-remove-chart')) return;
+            const header = document.createElement('div');
+            header.className = 'chart-card-header';
+            heading.parentNode.insertBefore(header, heading);
+            header.appendChild(heading);
+
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.className = 'vizzy-remove-chart';
+            removeButton.textContent = '✕ Remove';
+            removeButton.setAttribute('aria-label', 'Remove ' + heading.textContent + ' chart');
+            removeButton.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!confirm('Remove this chart from the dashboard? You can restore it by resetting the chart visibility later.')) return;
+                hiddenCharts.add(chartKey);
+                section.style.display = 'none';
+                const restore = document.getElementById('restoreRemovedChartsBtn');
+                if (restore) restore.style.display = 'block';
+                if (selectedChartCanvas === canvas) selectedChartCanvas = null;
+            });
+            header.appendChild(removeButton);
+        });
+    }
+    setupChartRemoveButtons();
+
+    // Detect the category used by the main generated chart.
+    function getMainChartDimension() {
+        if (!Array.isArray(mainLabels) || !mainLabels.length) return dataColumns.product || null;
+        const candidates = dataHeaders.filter(column => {
+            const values = new Set(sourceRows.map(row => String(row[column] ?? '').trim()));
+            return mainLabels.every(label => values.has(String(label).trim()));
+        });
+        if (dataColumns.product && candidates.includes(dataColumns.product)) return dataColumns.product;
+        if (dataColumns.category && candidates.includes(dataColumns.category)) return dataColumns.category;
+        if (dataColumns.region && candidates.includes(dataColumns.region)) return dataColumns.region;
+        return candidates.length === 1 ? candidates[0] : (dataColumns.product || null);
+    }
+    crossfilterDimensions.mainChart = getMainChartDimension;
+
+    function updateCrossfilterStatus() {
+        const status = document.getElementById('vizzyCrossfilterStatus');
+        const clearButton = document.getElementById('clearChartSelectionBtn');
+        const entries = Object.entries(chartFilters);
+        if (status) {
+            status.textContent = entries.length
+                ? 'Selected: ' + entries.map(([column, value]) => column + ' = ' + value).join('  |  ')
+                : 'Tip: Click a chart bar, point or segment to cross-filter the dashboard.';
+        }
+        if (clearButton) clearButton.disabled = entries.length === 0;
+    }
+
+    function numericCell(value) {
+        if (value === null || value === undefined || String(value).trim() === '') return 0;
+        const parsed = parseFloat(String(value).replace(/[^0-9.\-]/g, ''));
+        return Number.isFinite(parsed) ? parsed : 0;
+    }
+
+    function aggregateRows(rows, column, metricColumn) {
+        const result = {};
+        if (!column) return result;
+        rows.forEach(row => {
+            const label = String(row[column] ?? '').trim() || 'Other';
+            result[label] = (result[label] || 0) + (metricColumn ? numericCell(row[metricColumn]) : 1);
+        });
+        return result;
+    }
+
+    function getSlicerFilters() {
+        const filters = {};
+        slicerSelects.forEach(select => {
+            if (select.value !== '') filters[select.dataset.column] = select.value;
+        });
+        return filters;
+    }
+
+    // The chart that was clicked must keep its own full category list.
+    // Its selected category is highlighted; other charts receive the filter.
+    function rowsForChart(chartId) {
+        const filters = { ...getSlicerFilters(), ...chartFilters };
+        const ownDimension = crossfilterDimensions[chartId]?.();
+        if (ownDimension) delete filters[ownDimension];
+        if (chartId === 'regionChart') {
+            delete filters[dataColumns.region];
+            delete filters[dataColumns.category];
+        }
+        return sourceRows.filter(row => Object.entries(filters).every(([column, value]) =>
+            String(row[column] ?? '').trim() === String(value).trim()
+        ));
+    }
+
+    function chartSelectionColors(chartId, labels, baseColor) {
+        const dimension = crossfilterDimensions[chartId]?.();
+        const selected = dimension ? chartFilters[dimension] : null;
+        const faded = (hex, alpha = '35') => /^#[0-9a-f]{6}$/i.test(hex) ? hex + alpha : hex;
+        return labels.map(label => selected && String(label) !== String(selected)
+            ? faded(baseColor)
+            : baseColor);
+    }
+
+    function setSingleChart(chartId, labels, values, datasetLabel) {
+        const chart = chartInstances[chartId];
+        if (!chart) return;
+        const color = (savedChartSettings[chartId] || {}).color || defaultColor;
+        const isCircular = chart.config.type === 'pie' || chart.config.type === 'doughnut';
+        const dimension = crossfilterDimensions[chartId]?.();
+        const selected = dimension ? chartFilters[dimension] : null;
+        const palette = isCircular ? getMultiChartColors(color, labels.length) : chartSelectionColors(chartId, labels, color);
+        chart.data.labels = labels;
+        chart.data.datasets = [{
+            ...chart.data.datasets[0],
+            label: datasetLabel,
+            data: values,
+            backgroundColor: palette,
+            borderColor: labels.map((label, index) => selected && String(label) === String(selected)
+                ? '#222222'
+                : (isCircular ? '#ffffff' : color)),
+            borderWidth: labels.map(label => selected && String(label) === String(selected) ? 3 : 1.5)
+        }];
+        chart.update();
+    }
+
+    function applyChartFilter(column, value) {
+        if (!column || value === null || value === undefined || String(value).trim() === '') return;
+        const normalized = String(value).trim();
+        if (chartFilters[column] === normalized) delete chartFilters[column];
+        else chartFilters[column] = normalized;
+        updateCrossfilterStatus();
+        refreshFilteredDashboard();
+    }
+
+    function refreshFilteredDashboard() {
+        const allFilters = { ...getSlicerFilters(), ...chartFilters };
+        const filteredRows = sourceRows.filter(row => Object.entries(allFilters).every(([column, value]) =>
+            String(row[column] ?? '').trim() === String(value).trim()
+        ));
+
+        const revenueCol = dataColumns.revenue;
+        const quantityCol = dataColumns.quantity;
+        const productCol = dataColumns.product;
+        const regionCol = dataColumns.region;
+        const categoryCol = dataColumns.category;
+        const dateCol = dataColumns.date;
+        const orderCol = dataColumns.order;
+
+        let totalRevenue = 0;
+        const orders = new Set();
+        filteredRows.forEach(row => {
+            totalRevenue += revenueCol ? numericCell(row[revenueCol]) : 0;
+            if (orderCol && String(row[orderCol] ?? '').trim()) orders.add(String(row[orderCol]).trim());
+        });
+        const totalOrders = orderCol ? orders.size : filteredRows.length;
+        const average = totalOrders ? totalRevenue / totalOrders : 0;
+        const categoryTotals = aggregateRows(filteredRows, categoryCol, revenueCol);
+        const topCategory = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+        const money = value => 'RM ' + Number(value).toLocaleString('en-MY', {
+            minimumFractionDigits: 2, maximumFractionDigits: 2
+        });
+        const setText = (id, value) => {
+            const element = document.getElementById(id);
+            if (element) element.textContent = value;
+        };
+        setText('filteredRecordCount', filteredRows.length);
+        setText('kpiTotalOrders', totalOrders.toLocaleString('en-MY'));
+        setText('kpiTotalRevenue', money(totalRevenue));
+        setText('kpiTopCategory', topCategory);
+        setText('kpiAverageOrder', money(average));
+
+        // Each chart is calculated from rows filtered by the OTHER charts,
+        // while retaining its own categories so the clicked bar can highlight.
+        const mainRows = rowsForChart('mainChart');
+        const mainDimension = crossfilterDimensions.mainChart();
+        const mainTotals = aggregateRows(mainRows, mainDimension || productCol, revenueCol);
+        const mainEntries = Object.entries(mainTotals).sort((a, b) => b[1] - a[1]).slice(0, 12);
+        setSingleChart('mainChart', mainEntries.map(item => item[0]), mainEntries.map(item => item[1]), 'Sales');
+
+        const productRows = rowsForChart('productChart');
+        const productSales = aggregateRows(productRows, productCol, revenueCol);
+        const sortedSales = Object.entries(productSales).sort((a, b) => b[1] - a[1]).slice(0, 8);
+        setSingleChart('productChart', sortedSales.map(item => item[0]), sortedSales.map(item => item[1]), 'Total Sales');
+
+        const quantityRows = rowsForChart('quantityChart');
+        const productQuantity = aggregateRows(quantityRows, productCol, quantityCol);
+        const sortedQuantity = Object.entries(productQuantity).sort((a, b) => b[1] - a[1]).slice(0, 8);
+        setSingleChart('quantityChart', sortedQuantity.map(item => item[0]), sortedQuantity.map(item => item[1]), 'Quantity Sold');
+
+        const dateRows = rowsForChart('dateChart');
+        const dateTotals = aggregateRows(dateRows, dateCol, revenueCol);
+        const dateEntries = Object.entries(dateTotals).sort((a, b) => a[0].localeCompare(b[0]));
+        setSingleChart('dateChart', dateEntries.map(item => item[0]), dateEntries.map(item => item[1]), 'Total Sales');
+
+        const regionRows = rowsForChart('regionChart');
+        const regionChart = chartInstances.regionChart;
+        if (regionChart && regionCol && categoryCol) {
+            const regions = [...new Set(regionRows.map(row => String(row[regionCol] ?? '').trim() || 'Other'))];
+            const categories = [...new Set(regionRows.map(row => String(row[categoryCol] ?? '').trim() || 'Other'))];
+            regionChart.data.labels = regions;
+            regionChart.data.datasets = categories.map((category, index) => ({
+                label: category,
+                data: regions.map(region => regionRows.reduce((sum, row) =>
+                    sum + ((String(row[regionCol] ?? '').trim() || 'Other') === region &&
+                           (String(row[categoryCol] ?? '').trim() || 'Other') === category
+                        ? (revenueCol ? numericCell(row[revenueCol]) : 0) : 0), 0)),
+                backgroundColor: regions.map(region =>
+                    (chartFilters[regionCol] === region || chartFilters[categoryCol] === category)
+                        ? '#222222' : chartInstancesPalette[index % chartInstancesPalette.length]),
+                borderColor: regions.map(region =>
+                    (chartFilters[regionCol] === region || chartFilters[categoryCol] === category)
+                        ? '#222222' : chartInstancesPalette[index % chartInstancesPalette.length]),
+                borderWidth: regions.map(region =>
+                    (chartFilters[regionCol] === region || chartFilters[categoryCol] === category) ? 3 : 1)
+            }));
+            regionChart.update();
+        }
+
+        const tableBody = document.querySelector('.analytics-table tbody');
+        if (tableBody) {
+            tableBody.innerHTML = '';
+            filteredRows.slice(0, 10).forEach(row => {
+                const tr = document.createElement('tr');
+                dataHeaders.forEach(header => {
+                    const td = document.createElement('td');
+                    td.textContent = row[header] ?? '';
+                    tr.appendChild(td);
+                });
+                tableBody.appendChild(tr);
+            });
+        }
+
+        refreshDynamicCharts();
+    }
+
+    slicerSelects.forEach(select => select.addEventListener('change', refreshFilteredDashboard));
+
+    const resetSlicersBtn = document.getElementById('resetSlicersBtn');
+    if (resetSlicersBtn) {
+        resetSlicersBtn.addEventListener('click', () => {
+            slicerSelects.forEach(select => { select.value = ''; });
+            Object.keys(chartFilters).forEach(column => delete chartFilters[column]);
+            updateCrossfilterStatus();
+            refreshFilteredDashboard();
+        });
+    }
+
+    Object.entries(chartInstances).forEach(([chartId, chart]) => {
+        if (!chart || !chart.canvas) return;
+        chart.options.onClick = function(event, activeElements) {
+            if (!activeElements || !activeElements.length) return;
+            const hit = activeElements[0];
+            const label = chart.data.labels?.[hit.index];
+            if (label === undefined) return;
+
+            if (chartId === 'regionChart') {
+                const regionColumn = dataColumns.region;
+                const categoryColumn = dataColumns.category;
+                const category = chart.data.datasets[hit.datasetIndex]?.label;
+                if (!regionColumn || !categoryColumn || category === undefined) return;
+                const sameSelection = chartFilters[regionColumn] === String(label) &&
+                    chartFilters[categoryColumn] === String(category);
+                if (sameSelection) {
+                    delete chartFilters[regionColumn];
+                    delete chartFilters[categoryColumn];
+                } else {
+                    chartFilters[regionColumn] = String(label);
+                    chartFilters[categoryColumn] = String(category);
+                }
+                updateCrossfilterStatus();
+                refreshFilteredDashboard();
+                return;
+            }
+
+            const dimension = crossfilterDimensions[chartId]?.();
+            if (dimension) applyChartFilter(dimension, label);
+        };
+    });
+
+    const clearChartSelectionBtn = document.getElementById('clearChartSelectionBtn');
+    if (clearChartSelectionBtn) {
+        clearChartSelectionBtn.addEventListener('click', () => {
+            Object.keys(chartFilters).forEach(column => delete chartFilters[column]);
+            updateCrossfilterStatus();
+            refreshFilteredDashboard();
+        });
+    }
+
+    updateCrossfilterStatus();
+
+    // =====================================
     // RESTORE SAVED CHART ORDER
     // =====================================
 
@@ -1637,7 +2377,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 config: {
                     ...originalConfig,
                     chart_settings: savedChartSettings,
-                    chart_order: chartOrder
+                    chart_order: chartOrder,
+                    hidden_charts: Array.from(hiddenCharts)
                 }
             };
 
@@ -1683,6 +2424,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    refreshFilteredDashboard();
     console.log('VIZZY chart initialization completed.');
 
 });
