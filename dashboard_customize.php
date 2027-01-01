@@ -151,17 +151,6 @@ require 'partials_header.php';
 
 <div class="vizzy-shell">
 
-    <aside class="side-nav">
-        <a class="side-brand" href="dashboard.php">VIZZY<span>.</span></a>
-
-        <div class="side-label">WORKSPACE</div>
-        <a class="side-link" href="dashboard.php">⌂ Home</a>
-        <a class="side-link active" href="my_dashboards.php">▦ My Dashboards</a>
-        <a class="side-link" href="templates.php">▧ Templates</a>
-        <a class="side-link" href="google_sheets.php">↗ Google Sheets</a>
-        <a class="side-link" href="recycle_bin.php">♲ Recycle Bin</a>
-    </aside>
-
     <main class="dash-main">
 
         <div class="dash-topline">

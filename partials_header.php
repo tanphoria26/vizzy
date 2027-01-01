@@ -306,12 +306,6 @@ $currentPage = basename($_SERVER['PHP_SELF']);
             Analytics
         </a>
 
-        <a href="templates.php"
-           class="analytics-nav-link <?= $currentPage === 'templates.php' ? 'active' : '' ?>">
-            <span class="analytics-nav-icon">▧</span>
-            Templates
-        </a>
-
         <a href="data_upload.php"
            class="analytics-nav-link <?= $currentPage === 'data_upload.php' ? 'active' : '' ?>">
             <span class="analytics-nav-icon">⇧</span>

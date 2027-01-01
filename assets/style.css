@@ -23,6 +23,7 @@ body {
   color: var(--ink);
   font-family: 'DM Sans', sans-serif;
 }
+}
 .topbar {
   min-height: 82px;
   width: 100%;
@@ -135,3 +136,4 @@ input:focus { border-color: var(--pink) !important; box-shadow: 0 0 0 3px rgba(2
   .auth-card .btn { margin-top: 16px; }
   .auth-switch { margin-top: 15px; }
 }
+
