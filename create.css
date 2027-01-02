@@ -2129,3 +2129,64 @@ body.vizzy-app[data-theme="dark"] .theme-switch-container {
     color: #f5a5c6 !important;
     border-color: #51404f !important;
 }
+
+/* FIX DARK MODE TOGGLE OVERLAPPING */
+.theme-switch-container {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    width: 100% !important;
+    min-height: 48px !important;
+    padding: 10px 15px !important;
+    box-sizing: border-box !important;
+    position: relative !important;
+    overflow: visible !important;
+}
+
+.theme-switch-container #themeText {
+    display: block !important;
+    position: static !important;
+    order: 1 !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    white-space: nowrap !important;
+    margin: 0 !important;
+    text-align: left !important;
+}
+
+.theme-switch-container .theme-switch {
+    display: block !important;
+    position: relative !important;
+    order: 2 !important;
+    flex: 0 0 48px !important;
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 26px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.theme-switch .theme-slider {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 30px !important;
+}
+
+.theme-switch .theme-slider::before {
+    position: absolute !important;
+    content: "" !important;
+    width: 20px !important;
+    height: 20px !important;
+    left: 3px !important;
+    top: 3px !important;
+    border-radius: 50% !important;
+    transition: 0.3s ease !important;
+}
+
+.theme-switch input:checked + .theme-slider::before {
+    transform: translateX(22px) !important;
+}
