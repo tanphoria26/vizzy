@@ -40,6 +40,13 @@ require 'partials_header.php';
 <link rel="stylesheet" href="styles/login.css">
 
 <style>
+body {
+  background:
+    radial-gradient(ellipse at 10% 8%, rgba(255, 216, 234, .92), transparent 43%),
+    radial-gradient(ellipse at 88% 90%, rgba(224, 215, 255, .64), transparent 47%),
+    linear-gradient(130deg, #fff 8%, #fff5fa 57%, #f5f1ff 100%);
+}
+
 /* Keep the login page centered without the authenticated sidebar offset. */
 .container {
   width: min(100% - 36px, 1040px) !important;
