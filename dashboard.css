@@ -45,3 +45,169 @@ body{background:var(--canvas);color:var(--ink);font-family:'DM Sans',sans-serif;
 @media(max-width:1100px){.side-nav{width:225px}.dash-main{padding-left:28px;padding-right:28px}}
 @media(max-width:760px){.side-nav{position:relative;height:auto;width:100%;padding:10px 12px;box-shadow:0 4px 15px rgba(60,20,39,.04)}.side-brand{padding:4px 10px 10px;font-size:22px}.side-brand:before{width:28px;height:28px;font-size:14px}.side-link.active:before{display:none}.side-link{min-height:37px}.dash-main{padding:24px 16px 42px}.dash-topline{margin-bottom:22px}.dash-topline h1{font-size:27px}.welcome-strip{min-height:unset;padding:25px 22px}.welcome-strip h2{font-size:22px}.kpi-grid,.analytics-kpis{gap:10px}.kpi-card{padding:14px}.kpi-card>strong{font-size:21px}.template-preview{height:170px}.template-intro{padding:22px}.upload-panel,.setup-help,.profile-card{padding:20px}.profile-avatar-large{width:68px;height:68px}.chart-panel{padding:16px}.data-table{min-width:420px}}
 @media(max-width:430px){.side-nav{gap:2px}.side-brand{font-size:19px}.side-link{font-size:9px;padding:8px 7px;gap:4px}.side-link span{font-size:13px}.kpi-grid,.analytics-kpis{grid-template-columns:1fr 1fr}.kpi-card>strong{font-size:18px}.top-actions{flex-wrap:wrap}.top-actions>*{flex:1}.template-toolbar{gap:12px}}
+
+
+/* ==========================================
+   VIZZY - COMPLETE DASHBOARD DARK MODE
+========================================== */
+
+body[data-theme="dark"] {
+    background: #17151a !important;
+    color: #f5edf2 !important;
+}
+
+/* Dashboard overall background */
+
+body[data-theme="dark"] .vizzy-shell {
+    background: #17151a !important;
+    color: #f5edf2 !important;
+}
+
+body[data-theme="dark"] .dash-main {
+    background: #17151a !important;
+    color: #f5edf2 !important;
+}
+
+/* Welcome section */
+
+body[data-theme="dark"] .welcome-strip {
+    background: linear-gradient(
+        120deg,
+        #382532,
+        #29212b,
+        #392333
+    ) !important;
+    border-color: #513347 !important;
+}
+
+body[data-theme="dark"] .welcome-strip h2,
+body[data-theme="dark"] .welcome-strip h3 {
+    color: #ffffff !important;
+}
+
+body[data-theme="dark"] .welcome-strip p {
+    color: #c8b5c1 !important;
+}
+
+/* Statistics cards */
+
+body[data-theme="dark"] .kpi-card {
+    background: #25212a !important;
+    border-color: #403541 !important;
+    color: #f5edf2 !important;
+}
+
+body[data-theme="dark"] .kpi-head {
+    color: #c0aeb9 !important;
+}
+
+body[data-theme="dark"] .kpi-card strong {
+    color: #ffffff !important;
+}
+
+body[data-theme="dark"] .kpi-card small {
+    color: #b9a8b3 !important;
+}
+
+/* Recent dashboard cards */
+
+body[data-theme="dark"] .recent-card,
+body[data-theme="dark"] .manage-card,
+body[data-theme="dark"] .template-card {
+    background: #25212a !important;
+    border-color: #403541 !important;
+    color: #ffffff !important;
+}
+
+body[data-theme="dark"] .recent-card strong,
+body[data-theme="dark"] .manage-card h3,
+body[data-theme="dark"] .template-card h3 {
+    color: #ffffff !important;
+}
+
+/* Dataset section */
+
+body[data-theme="dark"] .dataset-panel {
+    background: #25212a !important;
+    border-color: #403541 !important;
+}
+
+body[data-theme="dark"] .dataset-row {
+    border-color: #403541 !important;
+}
+
+body[data-theme="dark"] .dataset-info strong {
+    color: #ffffff !important;
+}
+
+body[data-theme="dark"] .dataset-info small,
+body[data-theme="dark"] .dataset-row time {
+    color: #b9a8b3 !important;
+}
+
+/* Empty dashboard section */
+
+body[data-theme="dark"] .empty-panel,
+body[data-theme="dark"] .empty-state {
+    background: #25212a !important;
+    border-color: #594253 !important;
+    color: #c0aeb9 !important;
+}
+
+body[data-theme="dark"] .empty-panel strong,
+body[data-theme="dark"] .empty-state strong {
+    color: #ffffff !important;
+}
+
+/* Dashboard headings */
+
+body[data-theme="dark"] .dash-topline h1,
+body[data-theme="dark"] .section-title h2 {
+    color: #ffffff !important;
+}
+
+body[data-theme="dark"] .subheading,
+body[data-theme="dark"] .section-title p {
+    color: #b9a8b3 !important;
+}
+
+/* Search and filters */
+
+body[data-theme="dark"] .search-wrap,
+body[data-theme="dark"] .manage-toolbar select {
+    background: #302b35 !important;
+    border-color: #51404f !important;
+    color: #ffffff !important;
+}
+
+/* Welcome artwork */
+
+body[data-theme="dark"] .art-card {
+    background: #302b35 !important;
+    border-color: #51404f !important;
+    color: #ffffff !important;
+}
+
+/* Buttons */
+
+body[data-theme="dark"] .btn-outline {
+    background: #302b35 !important;
+    color: #f5a5c6 !important;
+    border-color: #594253 !important;
+}
+
+/* General dashboard text */
+
+body[data-theme="dark"] .dash-main p,
+body[data-theme="dark"] .dash-main small,
+body[data-theme="dark"] .dash-main span {
+    color: #c0b2bc;
+}
+
+/* Keep important pink accents */
+
+body[data-theme="dark"] .eyebrow,
+body[data-theme="dark"] .text-link,
+body[data-theme="dark"] .welcome-link {
+    color: #f5a5c6 !important;
+}
