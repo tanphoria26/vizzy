@@ -48,7 +48,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 }
 
 /* =========================================
-   VIZZY LOGO - PROFESSIONAL STYLE
+   VIZZY LOGO
 ========================================= */
 
 .analytics-brand {
@@ -73,8 +73,6 @@ $currentPage = basename($_SERVER['PHP_SELF']);
     object-position: left center !important;
 }
 
-/* MOBILE LOGO */
-
 @media (max-width: 768px) {
     .analytics-brand {
         min-height: 85px !important;
@@ -86,6 +84,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         height: 70px !important;
     }
 }
+
 /* SECTION LABEL */
 
 .analytics-nav-label {
@@ -277,9 +276,11 @@ $currentPage = basename($_SERVER['PHP_SELF']);
             Analytics
         </a>
 
-        <a href="google_sheets.php"
-           class="analytics-nav-link <?= $currentPage === 'google_sheets.php' ? 'active' : '' ?>">
-            <span class="analytics-nav-icon">▤</span>
+        <!-- SHEETVIEW (NEW MENU) -->
+
+        <a href="sheetview.php"
+           class="analytics-nav-link <?= in_array($currentPage, ['sheetview.php', 'google_sheets.php', 'index.php', 'templates.php'], true) ? 'active' : '' ?>">
+            <span class="analytics-nav-icon">▦</span>
             Google Sheets
         </a>
 
