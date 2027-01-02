@@ -978,6 +978,141 @@ require __DIR__ . '/partials_header.php';
     }
 }
 
+
+/* ==========================================
+   VIZZY ANALYTICS - COMPLETE DARK MODE
+========================================== */
+
+/* MAIN PAGE */
+body[data-theme="dark"] .analytics-page {
+    background: #17151a !important;
+    color: #f5edf2 !important;
+}
+
+/* ALL WHITE BOXES AND CARDS */
+body[data-theme="dark"] .analytics-card,
+body[data-theme="dark"] .analytics-chart-card,
+body[data-theme="dark"] .analytics-filter,
+body[data-theme="dark"] .analytics-insight {
+    background: #25212a !important;
+    border-color: #403541 !important;
+    color: #f5edf2 !important;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.15) !important;
+}
+
+/* MAIN HEADINGS */
+body[data-theme="dark"] .analytics-heading h1,
+body[data-theme="dark"] .analytics-card-heading h2 {
+    color: #ffffff !important;
+}
+
+/* DESCRIPTIONS */
+body[data-theme="dark"] .analytics-heading p,
+body[data-theme="dark"] .analytics-card-heading p,
+body[data-theme="dark"] .analytics-kpi-label,
+body[data-theme="dark"] .analytics-kpi-note,
+body[data-theme="dark"] .analytics-insight small {
+    color: #b9a8b3 !important;
+}
+
+/* KPI VALUES */
+body[data-theme="dark"] .analytics-kpi-value {
+    color: #ffffff !important;
+}
+
+/* KPI ICON BOXES */
+body[data-theme="dark"] .analytics-kpi-icon {
+    background: #493043 !important;
+    color: #f5a5c6 !important;
+}
+
+/* INSIGHT BOXES */
+body[data-theme="dark"] .analytics-insight {
+    background: #302833 !important;
+    border-color: #51404f !important;
+}
+
+body[data-theme="dark"] .analytics-insight strong {
+    color: #ffffff !important;
+}
+
+/* DATASET FILTER */
+body[data-theme="dark"] .analytics-filter label {
+    color: #f5edf2 !important;
+}
+
+body[data-theme="dark"] .analytics-filter select {
+    background: #302b35 !important;
+    color: #ffffff !important;
+    border-color: #51404f !important;
+}
+
+body[data-theme="dark"] .analytics-filter select option {
+    background: #302b35 !important;
+    color: #ffffff !important;
+}
+
+/* TABLE HEADINGS */
+body[data-theme="dark"] .analytics-table th {
+    background: #302833 !important;
+    color: #f5a5c6 !important;
+    border-color: #51404f !important;
+}
+
+/* TABLE CONTENT */
+body[data-theme="dark"] .analytics-table td {
+    color: #e8dce4 !important;
+    border-color: #403541 !important;
+}
+
+body[data-theme="dark"] .analytics-table td strong {
+    color: #ffffff !important;
+}
+
+/* RANKING BOXES */
+body[data-theme="dark"] .analytics-rank {
+    background: #493043 !important;
+    color: #f5a5c6 !important;
+}
+
+/* BUTTONS */
+body[data-theme="dark"] .analytics-btn.light {
+    background: #493043 !important;
+    color: #f5a5c6 !important;
+}
+
+body[data-theme="dark"] .analytics-btn.light:hover {
+    background: #604057 !important;
+}
+
+/* EMPTY DATA MESSAGE */
+body[data-theme="dark"] .analytics-empty {
+    color: #b9a8b3 !important;
+}
+
+/* WARNING MESSAGE */
+body[data-theme="dark"] .analytics-alert {
+    background: #38232e !important;
+    border-color: #70415a !important;
+    color: #f5a5c6 !important;
+}
+
+/* TABLE SCROLL AREA */
+body[data-theme="dark"] .analytics-table-wrap {
+    background: transparent !important;
+}
+
+/* PRINT BUTTON */
+@media print {
+    body[data-theme="dark"] .analytics-card,
+    body[data-theme="dark"] .analytics-chart-card,
+    body[data-theme="dark"] .analytics-filter {
+        background: white !important;
+        color: #493441 !important;
+    }
+}
+
+
 </style>
 
 <div class="analytics-page">
