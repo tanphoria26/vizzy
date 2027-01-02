@@ -691,6 +691,307 @@ $navItems = [
     }
 }
 
+/* ==========================================
+   VIZZY DASHBOARD BUILDER - DARK MODE
+========================================== */
+
+body[data-theme="dark"],
+html[data-theme="dark"] {
+    background: #171419 !important;
+    color: #f5edf2 !important;
+}
+
+/* MAIN PAGE */
+
+body[data-theme="dark"] .vizzy-app,
+body[data-theme="dark"] .vizzy-layout,
+body[data-theme="dark"] .vizzy-main,
+body[data-theme="dark"] .vizzy-content {
+    background: #171419 !important;
+    color: #f5edf2 !important;
+}
+
+/* SIDEBAR */
+
+body[data-theme="dark"] .analytics-sidebar {
+    background: #211c23 !important;
+    border-right: 1px solid #40313d !important;
+}
+
+body[data-theme="dark"] .analytics-brand {
+    border-bottom-color: #40313d !important;
+}
+
+body[data-theme="dark"] .analytics-nav-label {
+    color: #a99aa5 !important;
+}
+
+body[data-theme="dark"] .analytics-nav-link {
+    color: #d4c6d0 !important;
+}
+
+body[data-theme="dark"] .analytics-nav-icon {
+    color: #c9a6b9 !important;
+}
+
+body[data-theme="dark"] .analytics-nav-link:hover,
+body[data-theme="dark"] .analytics-nav-link.active {
+    background: #49303f !important;
+    color: #f28bb7 !important;
+}
+
+body[data-theme="dark"] .analytics-nav-link.active .analytics-nav-icon {
+    color: #f28bb7 !important;
+}
+
+body[data-theme="dark"] .analytics-sidebar-help {
+    background: #2b232d !important;
+    border-color: #493744 !important;
+}
+
+body[data-theme="dark"] .analytics-sidebar-help strong {
+    color: #f5edf2 !important;
+}
+
+body[data-theme="dark"] .analytics-sidebar-help p {
+    color: #b9aab5 !important;
+}
+
+/* TOP NAVIGATION */
+
+body[data-theme="dark"] .vizzy-topbar {
+    background: #171419 !important;
+    border-bottom: 1px solid #40313d !important;
+}
+
+body[data-theme="dark"] .topbar-title {
+    color: #f8f0f5 !important;
+}
+
+body[data-theme="dark"] .topbar-breadcrumb {
+    color: #bcaab7 !important;
+}
+
+body[data-theme="dark"] .topbar-user {
+    color: #f5edf2 !important;
+}
+
+body[data-theme="dark"] .topbar-icon {
+    color: #f28bb7 !important;
+}
+
+/* PAGE INTRO */
+
+body[data-theme="dark"] .page-intro,
+body[data-theme="dark"] .page-intro h2,
+body[data-theme="dark"] .page-intro p {
+    color: #f5edf2 !important;
+}
+
+/* MAIN WHITE BOXES */
+
+body[data-theme="dark"] .builder-settings,
+body[data-theme="dark"] .preview-dashboard,
+body[data-theme="dark"] .preview-column,
+body[data-theme="dark"] .builder-bottom,
+body[data-theme="dark"] .dataset-preview-panel,
+body[data-theme="dark"] .chart-preview-panel,
+body[data-theme="dark"] .preview-kpi,
+body[data-theme="dark"] .builder-grid > section {
+    background: #27212a !important;
+    color: #f5edf2 !important;
+    border-color: #493744 !important;
+    box-shadow: 0 8px 25px rgba(0,0,0,.18) !important;
+}
+
+/* BOX HEADINGS */
+
+body[data-theme="dark"] .builder-settings h3,
+body[data-theme="dark"] .preview-column h3,
+body[data-theme="dark"] .preview-dashboard h2,
+body[data-theme="dark"] .preview-dashboard h4,
+body[data-theme="dark"] .builder-bottom h3,
+body[data-theme="dark"] .panel-heading h3,
+body[data-theme="dark"] .subsection-heading h3 {
+    color: #f8edf4 !important;
+}
+
+/* PARAGRAPHS AND DESCRIPTIONS */
+
+body[data-theme="dark"] .builder-settings p,
+body[data-theme="dark"] .preview-dashboard p,
+body[data-theme="dark"] .builder-bottom p,
+body[data-theme="dark"] .dataset-copy small,
+body[data-theme="dark"] .helper-note,
+body[data-theme="dark"] .demo-disclaimer {
+    color: #c1b2be !important;
+}
+
+/* FORM LABELS */
+
+body[data-theme="dark"] .form-group label {
+    color: #eadde6 !important;
+}
+
+/* INPUT, TEXTAREA AND SELECT */
+
+body[data-theme="dark"] .form-group input,
+body[data-theme="dark"] .form-group textarea,
+body[data-theme="dark"] .form-group select,
+body[data-theme="dark"] .dataset-filter-group select {
+    background: #352b38 !important;
+    color: #f8edf4 !important;
+    border: 1px solid #594454 !important;
+}
+
+body[data-theme="dark"] .form-group input::placeholder,
+body[data-theme="dark"] .form-group textarea::placeholder {
+    color: #a99aa5 !important;
+}
+
+body[data-theme="dark"] .form-group select option {
+    background: #352b38 !important;
+    color: #f8edf4 !important;
+}
+
+/* DATASET LIST */
+
+body[data-theme="dark"] .dataset-option {
+    background: #302733 !important;
+    border-color: #594454 !important;
+    color: #f5edf2 !important;
+}
+
+body[data-theme="dark"] .dataset-option.selected {
+    background: #49303f !important;
+    border-color: #c65b8b !important;
+}
+
+body[data-theme="dark"] .dataset-copy strong {
+    color: #f8edf4 !important;
+}
+
+body[data-theme="dark"] .dataset-copy small {
+    color: #c1b2be !important;
+}
+
+body[data-theme="dark"] .delete-builder-dataset {
+    background: #50303e !important;
+    color: #ff9fc5 !important;
+}
+
+/* DATASET PREVIEW TABLE */
+
+body[data-theme="dark"] .dataset-preview-table {
+    background: #27212a !important;
+    color: #f5edf2 !important;
+}
+
+body[data-theme="dark"] .dataset-preview-table th {
+    background: #49303f !important;
+    color: #ffb5d0 !important;
+    border-color: #594454 !important;
+}
+
+body[data-theme="dark"] .dataset-preview-table td {
+    background: #302733 !important;
+    color: #e9dce5 !important;
+    border-color: #493744 !important;
+}
+
+/* PREVIEW DATASET INFORMATION */
+
+body[data-theme="dark"] .preview-dataset-line {
+    background: #302733 !important;
+    color: #e9dce5 !important;
+    border-color: #493744 !important;
+}
+
+body[data-theme="dark"] .preview-kpi small,
+body[data-theme="dark"] .preview-kpi em {
+    color: #c1b2be !important;
+}
+
+body[data-theme="dark"] .preview-kpi strong {
+    color: #ff9fc5 !important;
+}
+
+/* EMPTY DATASET MESSAGE */
+
+body[data-theme="dark"] .empty-dataset-message {
+    background: #302733 !important;
+    color: #f5edf2 !important;
+    border-color: #69465a !important;
+}
+
+body[data-theme="dark"] .empty-dataset-message small {
+    color: #c1b2be !important;
+}
+
+/* DIVIDERS */
+
+body[data-theme="dark"] .section-divider {
+    border-color: #493744 !important;
+}
+
+/* BOTTOM BUTTON SECTION */
+
+body[data-theme="dark"] .builder-bottom {
+    background: #27212a !important;
+    border-color: #493744 !important;
+}
+
+/* CHART */
+
+body[data-theme="dark"] .chart-overline,
+body[data-theme="dark"] .step-label {
+    color: #f28bb7 !important;
+}
+
+body[data-theme="dark"] .live-indicator {
+    color: #f28bb7 !important;
+}
+
+/* EMPTY CHART AREA */
+
+body[data-theme="dark"] .chart-preview-panel {
+    background: #27212a !important;
+}
+
+/* NOTICES */
+
+body[data-theme="dark"] .notice-success {
+    background: #203b2b !important;
+    color: #a6e8b9 !important;
+}
+
+body[data-theme="dark"] .notice-error {
+    background: #45272b !important;
+    color: #ffb4b4 !important;
+}
+
+/* THEME TOGGLE */
+
+body[data-theme="dark"] .theme-switch {
+    color: #f5edf2 !important;
+}
+
+/* OUTLINE BUTTON */
+
+body[data-theme="dark"] .btn-outline {
+    background: #352b38 !important;
+    color: #f5edf2 !important;
+    border-color: #695064 !important;
+}
+
+/* MOBILE SIDEBAR */
+
+@media (max-width: 768px) {
+    body[data-theme="dark"] .analytics-sidebar {
+        background: #211c23 !important;
+    }
+}
+
 
     </style>
 </head>
@@ -706,9 +1007,10 @@ $navItems = [
         </a>
 
 
-<div class="topbar-right">
+
 
     
+<div class="topbar-right">
 
     <!-- NOTIFICATIONS -->
     <a href="notifications.php" class="topbar-icon" title="Notifications">♡</a>
@@ -722,6 +1024,7 @@ $navItems = [
 
     <!-- DARK MODE TOGGLE -->
     <label class="theme-switch" for="themeToggle">
+
         <span class="theme-icon">☾</span>
 
         <input
@@ -733,8 +1036,8 @@ $navItems = [
         <span class="theme-slider"></span>
 
         <span id="themeText">Dark Mode</span>
-    </label>
 
+    </label>
 
 </div>
 

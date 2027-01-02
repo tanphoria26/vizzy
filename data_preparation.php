@@ -939,118 +939,145 @@ require __DIR__ . '/partials_header.php';
 
 
 /* ==========================================
-   UPLOAD DATASET - DARK MODE FIX
+   DATA PREPARATION - DARK MODE
 ========================================== */
 
-body[data-theme="dark"] .upload-page {
+body[data-theme="dark"] .prep-page {
     color: #f5edf2 !important;
 }
 
-/* Main upload cards */
-body[data-theme="dark"] .upload-page .upload-card {
+/* Main white boxes */
+body[data-theme="dark"] .prep-card {
     background: #25212a !important;
     color: #f5edf2 !important;
     border: 1px solid #403541 !important;
-    box-shadow: 0 8px 25px rgba(0,0,0,0.2) !important;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2) !important;
 }
 
 /* Card headings */
-body[data-theme="dark"] .upload-page .upload-card h2,
-body[data-theme="dark"] .upload-page .upload-card h3,
-body[data-theme="dark"] .upload-page .upload-card strong {
-    color: #f5edf2 !important;
+body[data-theme="dark"] .prep-card h2,
+body[data-theme="dark"] .prep-card h3 {
+    color: #f5a5c6 !important;
 }
 
-/* Dataset name label */
-body[data-theme="dark"] .upload-page label {
-    color: #e3dce5 !important;
+/* Description text */
+body[data-theme="dark"] .prep-card p,
+body[data-theme="dark"] .prep-heading .muted {
+    color: #c9bdc8 !important;
 }
 
-/* Dataset name input */
-body[data-theme="dark"] .upload-page .dataset-input {
+/* Information box inside About Data Preparation */
+body[data-theme="dark"] .prep-info {
     background: #302b35 !important;
-    color: #ffffff !important;
     border: 1px solid #51404f !important;
 }
 
-body[data-theme="dark"] .upload-page .dataset-input::placeholder {
-    color: #b9abb5 !important;
+body[data-theme="dark"] .prep-info p {
+    color: #d8cbd5 !important;
 }
 
-/* Drag and drop area */
-body[data-theme="dark"] .upload-page .upload-area {
-    background: #302b35 !important;
-    border: 2px dashed #bd6489 !important;
-}
-
-body[data-theme="dark"] .upload-page .upload-area:hover {
-    background: #39303b !important;
-    border-color: #ed86b0 !important;
-}
-
-/* Upload instructions */
-body[data-theme="dark"] .upload-page .upload-area h3 {
-    color: #f5edf2 !important;
-}
-
-body[data-theme="dark"] .upload-page .upload-area p,
-body[data-theme="dark"] .upload-page .format-info,
-body[data-theme="dark"] .upload-page .muted {
-    color: #b9abb5 !important;
-}
-
-/* Selected filename */
-body[data-theme="dark"] .upload-page .file-name {
+/* Information icon */
+body[data-theme="dark"] .prep-info-icon {
+    background: #49303b !important;
     color: #f5a5c6 !important;
-}
-
-/* Dataset statistics */
-body[data-theme="dark"] .upload-page .stat-box {
-    background: #302b35 !important;
-    border-color: #51404f !important;
-}
-
-body[data-theme="dark"] .upload-page .stat-box p,
-body[data-theme="dark"] .upload-page .stat-box span {
-    color: #b9abb5 !important;
 }
 
 /* Dataset table */
-body[data-theme="dark"] .upload-page .table-wrapper {
-    background: #25212a !important;
-    border-color: #403541 !important;
-}
-
-body[data-theme="dark"] .upload-page .dataset-table th {
-    background: #38303b !important;
+body[data-theme="dark"] .prep-table th {
+    background: #39303b !important;
     color: #f5a5c6 !important;
     border-color: #51404f !important;
 }
 
-body[data-theme="dark"] .upload-page .dataset-table td {
+body[data-theme="dark"] .prep-table td {
     background: #25212a !important;
     color: #f5edf2 !important;
     border-color: #403541 !important;
 }
 
-body[data-theme="dark"] .upload-page .dataset-table tr:hover td {
+body[data-theme="dark"] .prep-table tbody tr:hover td {
     background: #39303b !important;
 }
 
-/* Keep pink upload buttons */
-body[data-theme="dark"] .upload-page .upload-btn {
+body[data-theme="dark"] .prep-table td strong,
+body[data-theme="dark"] .column-item strong {
     color: #ffffff !important;
 }
 
-/* Delete button */
-body[data-theme="dark"] .upload-page .delete-dataset-btn {
+/* Dataset labels */
+body[data-theme="dark"] .dataset-type,
+body[data-theme="dark"] .dataset-format {
     background: #49303b !important;
     color: #f5a5c6 !important;
     border-color: #704256 !important;
 }
 
-body[data-theme="dark"] .upload-page .delete-dataset-btn:hover {
-    background: #c03959 !important;
+/* Input fields */
+body[data-theme="dark"] .prep-form input,
+body[data-theme="dark"] .column-item input,
+body[data-theme="dark"] .add-column-form input {
+    background: #332d38 !important;
+    color: #ffffff !important;
+    border: 1px solid #514555 !important;
+}
+
+body[data-theme="dark"] .prep-form input::placeholder,
+body[data-theme="dark"] .column-item input::placeholder,
+body[data-theme="dark"] .add-column-form input::placeholder {
+    color: #b8acbd !important;
+}
+
+/* Column management */
+body[data-theme="dark"] .column-item {
+    background: #302b35 !important;
+    border-color: #51404f !important;
+}
+
+body[data-theme="dark"] .column-item small {
+    color: #c9bdc8 !important;
+}
+
+/* Dataset management */
+body[data-theme="dark"] .dataset-manage details {
+    border-color: #51404f !important;
+}
+
+body[data-theme="dark"] .dataset-manage summary {
+    color: #f5a5c6 !important;
+}
+
+/* Empty dataset message */
+body[data-theme="dark"] .prep-empty {
+    color: #c9bdc8 !important;
+}
+
+/* Alert messages */
+body[data-theme="dark"] .prep-alert.success {
+    background: #302b35 !important;
+    color: #f5a5c6 !important;
+    border-color: #704256 !important;
+}
+
+body[data-theme="dark"] .prep-alert.error {
+    background: #38252e !important;
+    color: #ffb5c5 !important;
+    border-color: #704256 !important;
+}
+
+/* Secondary buttons */
+body[data-theme="dark"] .prep-btn.secondary {
+    background: #49303b !important;
+    color: #f5a5c6 !important;
+    border-color: #704256 !important;
+}
+
+body[data-theme="dark"] .prep-btn.secondary:hover {
+    background: #633c50 !important;
+}
+
+/* Keep primary buttons pink */
+body[data-theme="dark"] .prep-btn:not(.secondary):not(.danger) {
+    background: #bd3977 !important;
     color: #ffffff !important;
 }
 
