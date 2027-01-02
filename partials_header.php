@@ -268,6 +268,84 @@ body[data-theme="dark"] .analytics-sidebar-help p {
     color: #b5a7b1 !important;
 }
 
+
+
+/* THEME SWITCH POSITION */
+
+.theme-switch-container {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 12px 15px !important;
+    margin: -18px 0 22px !important;
+    background: #fff0f5 !important;
+    border: 1px solid #f0dce6 !important;
+    border-radius: 12px !important;
+    color: #9f2457 !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+}
+
+.theme-switch {
+    position: relative !important;
+    display: inline-block !important;
+    width: 48px !important;
+    height: 26px !important;
+    min-width: 48px !important;
+    margin: 0 !important;
+    cursor: pointer !important;
+}
+
+/* Hide the original checkbox completely */
+
+.theme-switch input[type="checkbox"] {
+    position: absolute !important;
+    opacity: 0 !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    appearance: none !important;
+}
+
+/* Sliding background */
+
+.theme-slider {
+    position: absolute !important;
+    inset: 0 !important;
+    background: #c9bdc4 !important;
+    border-radius: 30px !important;
+    transition: 0.3s ease !important;
+    cursor: pointer !important;
+}
+
+/* White sliding circle */
+
+.theme-slider:before {
+    content: "" !important;
+    position: absolute !important;
+    width: 20px !important;
+    height: 20px !important;
+    left: 3px !important;
+    top: 3px !important;
+    background: #ffffff !important;
+    border-radius: 50% !important;
+    transition: 0.3s ease !important;
+}
+
+/* When switched ON */
+
+.theme-switch input:checked + .theme-slider {
+    background: #bd6489 !important;
+}
+
+.theme-switch input:checked + .theme-slider:before {
+    transform: translateX(22px) !important;
+}
+
+
 </style>
 </head>
 
@@ -283,6 +361,17 @@ body[data-theme="dark"] .analytics-sidebar-help p {
         <a class="analytics-brand" href="dashboard.php">
             <img src="vizzy-logo.jpeg" alt="VIZZY">
         </a>
+
+        <!-- THEME TOGGLE -->
+
+<div class="theme-switch-container">
+    <span id="themeText">Dark Mode</span>
+
+    <label class="theme-switch">
+        <input type="checkbox" id="themeToggle">
+        <span class="theme-slider"></span>
+    </label>
+</div>
 
         <!-- WORKSPACE -->
 
@@ -355,18 +444,7 @@ body[data-theme="dark"] .analytics-sidebar-help p {
             Logout
         </a>
 
-        <!-- DARK / LIGHT MODE BUTTON -->
-
-<!-- VIZZY THEME TOGGLE -->
-
-<div class="theme-switch-container">
-    <span id="themeText">Dark Mode</span>
-
-    <label class="theme-switch">
-        <input type="checkbox" id="themeToggle">
-        <span class="theme-slider"></span>
-    </label>
-</div>
+        
 
 <!-- HELP CARD -->
 

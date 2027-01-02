@@ -925,3 +925,63 @@ body .panel {
                 color 0.25s ease,
                 border-color 0.25s ease;
 }
+
+
+/* FULL PAGE DARK BACKGROUND */
+
+body[data-theme="dark"],
+body[data-theme="dark"] .container {
+    background: #17151a !important;
+    color: #f5edf2 !important;
+}
+
+/* Main content sections */
+
+body[data-theme="dark"] .container > section,
+body[data-theme="dark"] .container > div {
+    color: #f5edf2;
+}
+
+/* Common white panels */
+
+body[data-theme="dark"] .container .card,
+body[data-theme="dark"] .container .panel,
+body[data-theme="dark"] .container .content-card,
+body[data-theme="dark"] .container .stat-card,
+body[data-theme="dark"] .container .chart-container,
+body[data-theme="dark"] .container .table-wrapper,
+body[data-theme="dark"] .container .welcome-panel {
+    background: #25212a !important;
+    color: #f5edf2 !important;
+    border-color: #403541 !important;
+}
+
+/* All page headings */
+
+body[data-theme="dark"] .container h1,
+body[data-theme="dark"] .container h2,
+body[data-theme="dark"] .container h3,
+body[data-theme="dark"] .container h4 {
+    color: #f5edf2 !important;
+}
+
+/* All normal page text */
+
+body[data-theme="dark"] .container p,
+body[data-theme="dark"] .container label,
+body[data-theme="dark"] .container small {
+    color: #c0b2bc !important;
+}
+
+/* Sidebar */
+
+body[data-theme="dark"] .analytics-sidebar {
+    background: #211d25 !important;
+}
+
+/* Help card */
+
+body[data-theme="dark"] .analytics-sidebar-help {
+    background: #302832 !important;
+    border-color: #51404f !important;
+}
