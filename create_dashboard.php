@@ -720,22 +720,6 @@ $navItems = [
         <span class="user-chevron">⌄</span>
     </a>
 
-    <!-- DARK MODE TOGGLE -->
-    <label class="theme-switch" for="themeToggle">
-        <span class="theme-icon">☾</span>
-
-        <input
-            type="checkbox"
-            id="themeToggle"
-            aria-label="Toggle dark mode"
-        >
-
-        <span class="theme-slider"></span>
-
-        <span id="themeText">Dark Mode</span>
-    </label>
-
-
 </div>
 
 
@@ -777,15 +761,39 @@ $navItems = [
             </div>
 
             <div class="topbar-right">
-                <a href="notifications.php" class="topbar-icon" title="Notifications">♡</a>
 
-                <a href="profile.php" class="topbar-user">
-                    <div class="topbar-avatar"><?= e($currentUserInitial) ?></div>
-                    <span><?= e($currentUserName) ?></span>
-                    <span class="user-chevron">⌄</span>
-                </a>
-            </div>
+    <!-- NOTIFICATIONS -->
+    <a href="notifications.php" class="topbar-icon" title="Notifications">
+        ♡
+    </a>
 
+    <!-- USER PROFILE -->
+    <a href="profile.php" class="topbar-user">
+        <div class="topbar-avatar">
+            <?= e($currentUserInitial) ?>
+        </div>
+        <span><?= e($currentUserName) ?></span>
+        <span class="user-chevron">⌄</span>
+    </a>
+
+    <!-- DARK MODE TOGGLE -->
+    <label class="theme-switch" for="themeToggle">
+
+        <span class="theme-icon">☾</span>
+
+        <input
+            type="checkbox"
+            id="themeToggle"
+            aria-label="Toggle dark mode"
+        >
+
+        <span class="theme-slider"></span>
+
+        <span id="themeText">Dark Mode</span>
+
+    </label>
+
+</div>
         </header>
 
         <main class="vizzy-content">
@@ -1743,71 +1751,20 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // Mobile sidebar.
-
-    const sidebar = document.getElementById('vizzySidebar');
-    const overlay = document.getElementById('sidebarOverlay');
-    const menuToggle = document.getElementById('menuToggle');
-
-    function closeSidebar() {
-        sidebar.classList.remove('open');
-        overlay.classList.remove('show');
-
-        menuToggle.setAttribute('aria-expanded', 'false');
-    }
-
-    menuToggle.addEventListener('click', function () {
-        sidebar.classList.add('open');
-        overlay.classList.add('show');
-
-        menuToggle.setAttribute('aria-expanded', 'true');
-    });
-
-    overlay.addEventListener('click', closeSidebar);
-
-    document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
-            closeSidebar();
-        }
-    });
-
-    // Initial page setup.
-
-    updateDatasetPreview();
-    renderChart('bar');
-
-});
-</script>
-
-
-<script>
+ <script>
 document.addEventListener("DOMContentLoaded", function () {
 
     const themeToggle = document.getElementById("themeToggle");
     const themeText = document.getElementById("themeText");
 
-    function applyTheme(theme) {
-    document.documentElement.setAttribute("data-theme", theme);
-    document.body.setAttribute("data-theme", theme);
-
-    themeToggle.checked = theme === "dark";
-
-    themeText.textContent =
-        theme === "dark" ? "Light Mode" : "Dark Mode";
-
-    localStorage.setItem("vizzy-theme", theme);
-}
-
-    // Load the theme saved by the user
-    const savedTheme = localStorage.getItem("vizzy-theme") || "light";
+    if (!themeToggle) return;
 
     function applyTheme(theme) {
 
+        document.documentElement.setAttribute("data-theme", theme);
         document.body.setAttribute("data-theme", theme);
 
-        if (themeToggle) {
-            themeToggle.checked = (theme === "dark");
-        }
+        themeToggle.checked = theme === "dark";
 
         if (themeText) {
             themeText.textContent =
@@ -1817,21 +1774,20 @@ document.addEventListener("DOMContentLoaded", function () {
         localStorage.setItem("vizzy-theme", theme);
     }
 
-    // Apply saved theme
+    // Load previously selected theme
+    const savedTheme = localStorage.getItem("vizzy-theme") || "light";
+
     applyTheme(savedTheme);
 
-    // Toggle dark and light mode
-    if (themeToggle) {
+    // Switch theme
+    themeToggle.addEventListener("change", function () {
 
-        themeToggle.addEventListener("change", function () {
+        applyTheme(this.checked ? "dark" : "light");
 
-            applyTheme(this.checked ? "dark" : "light");
-
-        });
-
-    }
+    });
 
 });
+</script>
 </script>
 
 

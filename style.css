@@ -985,3 +985,98 @@ body[data-theme="dark"] .analytics-sidebar-help {
     background: #302832 !important;
     border-color: #51404f !important;
 }
+
+/* =========================================
+   TOPBAR ALIGNMENT
+========================================= */
+
+.vizzy-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.topbar-left {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.topbar-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 18px;
+    flex-shrink: 0;
+}
+
+/* =========================================
+   DARK MODE SWITCH
+========================================= */
+
+.theme-switch {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    color: #705565;
+    white-space: nowrap;
+    position: relative;
+}
+
+.theme-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.theme-icon {
+    font-size: 18px;
+}
+
+.theme-slider {
+    position: relative;
+    display: inline-block;
+    width: 38px;
+    height: 21px;
+    background: #d8cbd2;
+    border-radius: 20px;
+    transition: .3s;
+    flex-shrink: 0;
+}
+
+.theme-slider::before {
+    content: "";
+    position: absolute;
+    width: 15px;
+    height: 15px;
+    left: 3px;
+    top: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: .3s;
+}
+
+.theme-switch input:checked + .theme-slider {
+    background: #9f2457;
+}
+
+.theme-switch input:checked + .theme-slider::before {
+    transform: translateX(17px);
+}
+
+@media (max-width: 760px) {
+    .topbar-right {
+        gap: 10px;
+    }
+
+    .theme-switch #themeText {
+        display: none;
+    }
+}
