@@ -1012,15 +1012,7 @@ body[data-theme="dark"] .btn-outline {
     
 <div class="topbar-right">
 
-    <!-- NOTIFICATIONS -->
-    <a href="notifications.php" class="topbar-icon" title="Notifications">♡</a>
-
-    <!-- USER PROFILE -->
-    <a href="profile.php" class="topbar-user">
-        <div class="topbar-avatar"><?= e($currentUserInitial) ?></div>
-        <span><?= e($currentUserName) ?></span>
-        <span class="user-chevron">⌄</span>
-    </a>
+    
 
     <!-- DARK MODE TOGGLE -->
     <label class="theme-switch" for="themeToggle">
