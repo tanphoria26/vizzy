@@ -15,6 +15,14 @@ $csrf = csrf_token();
 <div class="vizzy-shell">
 <aside class="analytics-sidebar" aria-label="Main navigation">
   <a class="analytics-brand" href="dashboard.php" aria-label="Vizzy home"><img src="vizzy-logo.jpeg" alt="VIZZY"></a>
+  <div class="theme-switch-container">
+    <span id="themeText">Light Mode</span>
+
+    <label class="theme-switch" for="themeToggle">
+        <input type="checkbox" id="themeToggle">
+        <span class="theme-slider"></span>
+    </label>
+</div>
   <div class="analytics-nav-label">WORKSPACE</div>
   <a class="analytics-nav-link" href="dashboard.php"><span class="analytics-nav-icon">⌂</span>Home</a>
   <a class="analytics-nav-link" href="my_dashboards.php"><span class="analytics-nav-icon">▦</span>My Dashboard</a>
@@ -102,5 +110,163 @@ $csrf = csrf_token();
 </div>
 </div>
 <script>window.SHEETVIEW_CSRF = <?= json_encode($csrf) ?>;</script>
+<script src="assets/app.js">
+
 <script src="assets/app.js"></script>
-</body></html>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const themeToggle = document.getElementById("themeToggle");
+    const themeText = document.getElementById("themeText");
+
+    if (!themeToggle) return;
+
+    function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        document.body.setAttribute("data-theme", theme);
+
+        themeToggle.checked = theme === "dark";
+
+        if (themeText) {
+            themeText.textContent = theme === "dark"
+                ? "Dark Mode"
+                : "Light Mode";
+        }
+    }
+
+    const savedTheme = localStorage.getItem("vizzy-theme") || "light";
+
+    applyTheme(savedTheme);
+
+    themeToggle.addEventListener("change", function () {
+        const selectedTheme = this.checked ? "dark" : "light";
+
+        localStorage.setItem("vizzy-theme", selectedTheme);
+        applyTheme(selectedTheme);
+    });
+});
+</script>
+
+/* =====================================
+   SHEETVIEW DARK MODE
+===================================== */
+
+body[data-theme="dark"] {
+    background: #151219 !important;
+    color: #f5edf3 !important;
+}
+
+body[data-theme="dark"] .vizzy-shell,
+body[data-theme="dark"] .app-main,
+body[data-theme="dark"] .dash-main {
+    background: #151219 !important;
+    color: #f5edf3 !important;
+}
+
+body[data-theme="dark"] .analytics-sidebar {
+    background: #211a23 !important;
+    border-color: #3b303d !important;
+}
+
+body[data-theme="dark"] .analytics-nav-link {
+    color: #d8cbd7 !important;
+}
+
+body[data-theme="dark"] .analytics-nav-link:hover,
+body[data-theme="dark"] .analytics-nav-link.active {
+    background: #493044 !important;
+    color: #ffffff !important;
+}
+
+body[data-theme="dark"] .hero,
+body[data-theme="dark"] .import-section,
+body[data-theme="dark"] .dashboard-section,
+body[data-theme="dark"] .features-section,
+body[data-theme="dark"] .how-section {
+    background: transparent !important;
+    color: #f5edf3 !important;
+}
+
+body[data-theme="dark"] .import-card,
+body[data-theme="dark"] .dash-card,
+body[data-theme="dark"] .feature-grid article,
+body[data-theme="dark"] .steps > div,
+body[data-theme="dark"] .filter-bar,
+body[data-theme="dark"] .privacy-note,
+body[data-theme="dark"] .mock-window {
+    background: #241e28 !important;
+    color: #f5edf3 !important;
+    border-color: #443747 !important;
+}
+
+body[data-theme="dark"] h1,
+body[data-theme="dark"] h2,
+body[data-theme="dark"] h3,
+body[data-theme="dark"] p,
+body[data-theme="dark"] label,
+body[data-theme="dark"] small,
+body[data-theme="dark"] .muted {
+    color: #e9dfe9 !important;
+}
+
+body[data-theme="dark"] input,
+body[data-theme="dark"] select,
+body[data-theme="dark"] textarea {
+    background: #302735 !important;
+    color: #ffffff !important;
+    border-color: #57475b !important;
+}
+
+body[data-theme="dark"] input::placeholder {
+    color: #b7a9b8 !important;
+}
+
+body[data-theme="dark"] .dropzone {
+    background: #302735 !important;
+    color: #f5edf3 !important;
+    border-color: #75566e !important;
+}
+
+body[data-theme="dark"] .source-tabs {
+    border-color: #443747 !important;
+}
+
+body[data-theme="dark"] .source-tab {
+    color: #e9dfe9 !important;
+}
+
+body[data-theme="dark"] .source-tab.active {
+    background: #493044 !important;
+    color: #ffffff !important;
+}
+
+body[data-theme="dark"] .app-footer {
+    background: #211a23 !important;
+    color: #d8cbd7 !important;
+    border-color: #443747 !important;
+}
+
+body[data-theme="dark"] table {
+    color: #f5edf3 !important;
+}
+
+body[data-theme="dark"] th {
+    background: #302735 !important;
+    color: #ffffff !important;
+}
+
+body[data-theme="dark"] td {
+    border-color: #443747 !important;
+}
+
+body[data-theme="dark"] .table-wrap {
+    border-color: #443747 !important;
+}
+
+body[data-theme="dark"] .table-foot {
+    color: #d8cbd7 !important;
+}
+
+</body>
+</html>
+
