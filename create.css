@@ -2017,3 +2017,115 @@ body.vizzy-app[data-theme="dark"] .theme-switch-container {
     color: #f5a5c6 !important;
     border-color: #51404f !important;
 }
+
+
+/* ==========================================
+   VIZZY - THEME TOGGLE FIX
+========================================== */
+
+body.vizzy-app .theme-switch-container {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+
+    width: 100% !important;
+    min-height: 54px !important;
+
+    padding: 12px 14px !important;
+    margin: 0 0 22px 0 !important;
+
+    gap: 15px !important;
+
+    box-sizing: border-box !important;
+
+    background: #fff0f5 !important;
+    border: 1px solid #f0dce6 !important;
+    border-radius: 12px !important;
+
+    color: #9f2457 !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+}
+
+body.vizzy-app .theme-switch-container #themeText {
+    display: block !important;
+    flex: 1 1 auto !important;
+
+    min-width: 0 !important;
+
+    position: static !important;
+    white-space: nowrap !important;
+
+    text-align: left !important;
+}
+
+body.vizzy-app .theme-switch {
+    position: relative !important;
+
+    display: block !important;
+    flex: 0 0 48px !important;
+
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 26px !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    cursor: pointer !important;
+}
+
+body.vizzy-app .theme-switch input {
+    position: absolute !important;
+
+    width: 1px !important;
+    height: 1px !important;
+
+    opacity: 0 !important;
+}
+
+body.vizzy-app .theme-slider {
+    position: absolute !important;
+    inset: 0 !important;
+
+    display: block !important;
+
+    background: #c9bdc4 !important;
+    border-radius: 30px !important;
+
+    transition: 0.3s ease !important;
+}
+
+body.vizzy-app .theme-slider::before {
+    content: "" !important;
+
+    position: absolute !important;
+
+    width: 20px !important;
+    height: 20px !important;
+
+    left: 3px !important;
+    top: 3px !important;
+
+    background: #ffffff !important;
+    border-radius: 50% !important;
+
+    transition: 0.3s ease !important;
+}
+
+body.vizzy-app .theme-switch input:checked + .theme-slider {
+    background: #bd6489 !important;
+}
+
+body.vizzy-app .theme-switch input:checked + .theme-slider::before {
+    transform: translateX(22px) !important;
+}
+
+/* Dark mode */
+
+body.vizzy-app[data-theme="dark"] .theme-switch-container {
+    background: #39303b !important;
+    color: #f5a5c6 !important;
+    border-color: #51404f !important;
+}
