@@ -31,13 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 require 'partials_header.php';
-?>
 
-<<<<<<< HEAD
-
-
-=======
->>>>>>> e75b37f38b65d0a3fd2bcb16aadbfa2eca14c9b5
 <link rel="stylesheet" href="styles/login.css">
 
 <style>
