@@ -220,6 +220,54 @@ $currentPage = basename($_SERVER['PHP_SELF']);
     }
 }
 
+/* ==========================================
+   DARK MODE SIDEBAR
+========================================== */
+
+body[data-theme="dark"] .analytics-sidebar {
+    background: #211d25 !important;
+    border-right-color: #403541 !important;
+}
+
+body[data-theme="dark"] .analytics-brand {
+    border-bottom-color: #403541 !important;
+}
+
+body[data-theme="dark"] .analytics-nav-label {
+    color: #a99aa5 !important;
+}
+
+body[data-theme="dark"] .analytics-nav-link {
+    color: #c8bdc5 !important;
+}
+
+body[data-theme="dark"] .analytics-nav-icon {
+    color: #c8a9ba !important;
+}
+
+body[data-theme="dark"] .analytics-nav-link:hover {
+    background: #39303b !important;
+    color: #f5a5c6 !important;
+}
+
+body[data-theme="dark"] .analytics-nav-link.active {
+    background: #493342 !important;
+    color: #f5a5c6 !important;
+}
+
+body[data-theme="dark"] .analytics-sidebar-help {
+    background: #302832 !important;
+    border-color: #51404f !important;
+}
+
+body[data-theme="dark"] .analytics-sidebar-help strong {
+    color: #f5edf2 !important;
+}
+
+body[data-theme="dark"] .analytics-sidebar-help p {
+    color: #b5a7b1 !important;
+}
+
 </style>
 </head>
 
@@ -306,6 +354,15 @@ $currentPage = basename($_SERVER['PHP_SELF']);
             <span class="analytics-nav-icon">↗</span>
             Logout
         </a>
+
+        <!-- DARK / LIGHT MODE BUTTON -->
+
+<button type="button" id="themeToggle" class="theme-toggle">
+    <span id="themeIcon">🌙</span>
+    <span id="themeText">Dark Mode</span>
+</button>
+
+<!-- HELP CARD -->
 
         <!-- HELP CARD -->
 
