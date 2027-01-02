@@ -1034,7 +1034,7 @@ body[data-theme="dark"] .btn-outline {
 </div>
 
 
-        <div class="analytics-nav-label">WORKSPACE</div>
+        
         <a class="analytics-nav-link" href="dashboard.php"><span class="analytics-nav-icon">⌂</span>Home</a>
         <a class="analytics-nav-link" href="my_dashboards.php"><span class="analytics-nav-icon">▦</span>My Dashboard</a>
         <a class="analytics-nav-link" href="data_upload.php"><span class="analytics-nav-icon">⇧</span>Upload Dataset</a>
