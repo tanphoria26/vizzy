@@ -1,4 +1,4 @@
-```php
+
 </main>
 
 <footer class="footer">
@@ -8,11 +8,10 @@
 <script>
 document.addEventListener("DOMContentLoaded", function () {
 
-    const themeButton = document.getElementById("themeToggle");
-    const themeIcon = document.getElementById("themeIcon");
+    const themeToggle = document.getElementById("themeToggle");
     const themeText = document.getElementById("themeText");
 
-    // Get previously saved theme
+    // Load saved theme
     let savedTheme = localStorage.getItem("vizzy-theme") || "light";
 
     // Apply theme
@@ -20,42 +19,34 @@ document.addEventListener("DOMContentLoaded", function () {
 
         document.body.setAttribute("data-theme", theme);
 
-        // Update button only if it exists
-        if (themeIcon && themeText) {
-
-            if (theme === "dark") {
-
-                themeIcon.textContent = "☀️";
-                themeText.textContent = "Light Mode";
-
-            } else {
-
-                themeIcon.textContent = "🌙";
-                themeText.textContent = "Dark Mode";
-
-            }
-
+        // Update toggle position
+        if (themeToggle) {
+            themeToggle.checked = (theme === "dark");
         }
 
-        // Save selected theme
+        // Update label
+        if (themeText) {
+            themeText.textContent =
+                theme === "dark" ? "Light Mode" : "Dark Mode";
+        }
+
+        // Remember user's selection
         localStorage.setItem("vizzy-theme", theme);
     }
 
-    // Apply saved theme when page loads
+    // Apply saved theme when website opens
     applyTheme(savedTheme);
 
-    // Switch theme when button is clicked
-    if (themeButton) {
+    // Toggle between dark and light
+    if (themeToggle) {
 
-        themeButton.addEventListener("click", function () {
+        themeToggle.addEventListener("change", function () {
 
-            const currentTheme =
-                document.body.getAttribute("data-theme");
-
-            const newTheme =
-                currentTheme === "dark" ? "light" : "dark";
-
-            applyTheme(newTheme);
+            if (this.checked) {
+                applyTheme("dark");
+            } else {
+                applyTheme("light");
+            }
 
         });
 

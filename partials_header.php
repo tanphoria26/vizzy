@@ -357,10 +357,16 @@ body[data-theme="dark"] .analytics-sidebar-help p {
 
         <!-- DARK / LIGHT MODE BUTTON -->
 
-<button type="button" id="themeToggle" class="theme-toggle">
-    <span id="themeIcon">🌙</span>
+<!-- VIZZY THEME TOGGLE -->
+
+<div class="theme-switch-container">
     <span id="themeText">Dark Mode</span>
-</button>
+
+    <label class="theme-switch">
+        <input type="checkbox" id="themeToggle">
+        <span class="theme-slider"></span>
+    </label>
+</div>
 
 <!-- HELP CARD -->
 
