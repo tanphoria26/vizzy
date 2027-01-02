@@ -191,6 +191,18 @@ $currentUserInitial = strtoupper(substr($currentUserName, 0, 1));
     <!-- STANDARD VIZZY SIDEBAR -->
     <aside class="analytics-sidebar" id="vizzySidebar" aria-label="Main navigation">
         <a class="analytics-brand" href="dashboard.php"><img src="vizzy-logo.jpeg" alt="VIZZY"></a>
+
+<!-- VIZZY DARK / LIGHT MODE TOGGLE -->
+
+<div class="theme-switch-container">
+    <span id="themeText">Dark Mode</span>
+
+    <label class="theme-switch">
+        <input type="checkbox" id="themeToggle">
+        <span class="theme-slider"></span>
+    </label>
+</div>
+
         <div class="analytics-nav-label">WORKSPACE</div>
         <a class="analytics-nav-link" href="dashboard.php"><span class="analytics-nav-icon">⌂</span>Home</a>
         <a class="analytics-nav-link" href="my_dashboards.php"><span class="analytics-nav-icon">▦</span>My Dashboard</a>

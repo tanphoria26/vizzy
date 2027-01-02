@@ -1805,3 +1805,215 @@ body[data-theme="dark"] .text-link,
 body[data-theme="dark"] .welcome-link {
     color: #f5a5c6 !important;
 }
+
+
+/* ==========================================
+   CREATE DASHBOARD - DARK MODE
+========================================== */
+
+/* Change the original CSS variables */
+
+body.vizzy-app[data-theme="dark"] {
+    --background: #17151a;
+    --surface: #25212a;
+    --text: #f5edf2;
+    --muted: #b9a8b3;
+    --border: #403541;
+    --pink-light: #392b36;
+    --pink-soft: #352832;
+    --pink-pale: #29232b;
+    --wine: #f5a5c6;
+    --wine-dark: #e78db3;
+    --wine-deep: #d77ba5;
+
+    background: var(--background) !important;
+    color: var(--text) !important;
+}
+
+/* Main layout */
+
+body.vizzy-app[data-theme="dark"] .vizzy-layout,
+body.vizzy-app[data-theme="dark"] .vizzy-main,
+body.vizzy-app[data-theme="dark"] .vizzy-content {
+    background: var(--background) !important;
+    color: var(--text) !important;
+}
+
+/* Sidebar */
+
+body.vizzy-app[data-theme="dark"] .analytics-sidebar {
+    background: #211d25 !important;
+    border-color: #403541 !important;
+}
+
+body.vizzy-app[data-theme="dark"] .analytics-brand {
+    border-color: #403541 !important;
+}
+
+body.vizzy-app[data-theme="dark"] .analytics-nav-label {
+    color: #a99aa5 !important;
+}
+
+body.vizzy-app[data-theme="dark"] .analytics-nav-link {
+    color: #d5c8d1 !important;
+}
+
+body.vizzy-app[data-theme="dark"] .analytics-nav-link:hover,
+body.vizzy-app[data-theme="dark"] .analytics-nav-link.active {
+    background: #493342 !important;
+    color: #f5a5c6 !important;
+}
+
+body.vizzy-app[data-theme="dark"] .analytics-sidebar-help {
+    background: #302832 !important;
+    border-color: #51404f !important;
+}
+
+body.vizzy-app[data-theme="dark"] .analytics-sidebar-help strong {
+    color: #ffffff !important;
+}
+
+body.vizzy-app[data-theme="dark"] .analytics-sidebar-help p {
+    color: #c0b2bc !important;
+}
+
+/* Top navigation */
+
+body.vizzy-app[data-theme="dark"] .vizzy-topbar {
+    background: #211d25 !important;
+    border-color: #403541 !important;
+}
+
+body.vizzy-app[data-theme="dark"] .topbar-title,
+body.vizzy-app[data-theme="dark"] .topbar-breadcrumb,
+body.vizzy-app[data-theme="dark"] .topbar-user {
+    color: #f5edf2 !important;
+}
+
+/* Main headings */
+
+body.vizzy-app[data-theme="dark"] .vizzy-content h1,
+body.vizzy-app[data-theme="dark"] .vizzy-content h2,
+body.vizzy-app[data-theme="dark"] .vizzy-content h3,
+body.vizzy-app[data-theme="dark"] .vizzy-content h4 {
+    color: #ffffff !important;
+}
+
+/* Builder panels and cards */
+
+body.vizzy-app[data-theme="dark"] .builder-settings,
+body.vizzy-app[data-theme="dark"] .builder-preview,
+body.vizzy-app[data-theme="dark"] .builder-grid > section,
+body.vizzy-app[data-theme="dark"] .panel,
+body.vizzy-app[data-theme="dark"] .builder-card,
+body.vizzy-app[data-theme="dark"] .preview-card {
+    background: #25212a !important;
+    border-color: #403541 !important;
+    color: #f5edf2 !important;
+}
+
+/* Form fields */
+
+body.vizzy-app[data-theme="dark"] input:not([type="checkbox"]),
+body.vizzy-app[data-theme="dark"] textarea,
+body.vizzy-app[data-theme="dark"] select {
+    background: #302b35 !important;
+    color: #ffffff !important;
+    border-color: #51404f !important;
+}
+
+body.vizzy-app[data-theme="dark"] input::placeholder,
+body.vizzy-app[data-theme="dark"] textarea::placeholder {
+    color: #a99aa5 !important;
+}
+
+/* Tables */
+
+body.vizzy-app[data-theme="dark"] table,
+body.vizzy-app[data-theme="dark"] td {
+    background: #25212a !important;
+    color: #f5edf2 !important;
+    border-color: #403541 !important;
+}
+
+body.vizzy-app[data-theme="dark"] th {
+    background: #38303b !important;
+    color: #f5a5c6 !important;
+}
+
+/* Labels and descriptions */
+
+body.vizzy-app[data-theme="dark"] .vizzy-content p,
+body.vizzy-app[data-theme="dark"] .vizzy-content label,
+body.vizzy-app[data-theme="dark"] .vizzy-content small {
+    color: #c0b2bc;
+}
+
+/* Toggle design */
+
+body.vizzy-app .theme-switch-container {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    padding: 12px 15px !important;
+    margin: -18px 0 22px !important;
+    box-sizing: border-box !important;
+    background: #fff0f5 !important;
+    border: 1px solid #f0dce6 !important;
+    border-radius: 12px !important;
+    color: #9f2457 !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+}
+
+body.vizzy-app .theme-switch {
+    position: relative !important;
+    display: inline-block !important;
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 26px !important;
+    margin: 0 !important;
+    cursor: pointer !important;
+}
+
+body.vizzy-app .theme-switch input {
+    position: absolute !important;
+    opacity: 0 !important;
+    width: 1px !important;
+    height: 1px !important;
+}
+
+body.vizzy-app .theme-slider {
+    position: absolute !important;
+    inset: 0 !important;
+    background: #c9bdc4 !important;
+    border-radius: 30px !important;
+    transition: 0.3s ease !important;
+}
+
+body.vizzy-app .theme-slider:before {
+    content: "" !important;
+    position: absolute !important;
+    width: 20px !important;
+    height: 20px !important;
+    left: 3px !important;
+    top: 3px !important;
+    background: white !important;
+    border-radius: 50% !important;
+    transition: 0.3s ease !important;
+}
+
+body.vizzy-app .theme-switch input:checked + .theme-slider {
+    background: #bd6489 !important;
+}
+
+body.vizzy-app .theme-switch input:checked + .theme-slider:before {
+    transform: translateX(22px) !important;
+}
+
+body.vizzy-app[data-theme="dark"] .theme-switch-container {
+    background: #39303b !important;
+    color: #f5a5c6 !important;
+    border-color: #51404f !important;
+}

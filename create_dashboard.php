@@ -1669,5 +1669,49 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const themeToggle = document.getElementById("themeToggle");
+    const themeText = document.getElementById("themeText");
+
+    // Load the theme saved by the user
+    const savedTheme = localStorage.getItem("vizzy-theme") || "light";
+
+    function applyTheme(theme) {
+
+        document.body.setAttribute("data-theme", theme);
+
+        if (themeToggle) {
+            themeToggle.checked = (theme === "dark");
+        }
+
+        if (themeText) {
+            themeText.textContent =
+                theme === "dark" ? "Light Mode" : "Dark Mode";
+        }
+
+        localStorage.setItem("vizzy-theme", theme);
+    }
+
+    // Apply saved theme
+    applyTheme(savedTheme);
+
+    // Toggle dark and light mode
+    if (themeToggle) {
+
+        themeToggle.addEventListener("change", function () {
+
+            applyTheme(this.checked ? "dark" : "light");
+
+        });
+
+    }
+
+});
+</script>
+
+
 </body>
 </html>
