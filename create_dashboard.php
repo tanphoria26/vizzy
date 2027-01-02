@@ -616,6 +616,82 @@ $navItems = [
             .vizzy-main { margin-left: 0 !important; width: 100% !important; }
         }
 
+
+/* DARK MODE NAVBAR TOGGLE */
+
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.theme-switch {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    color: #705565;
+    white-space: nowrap;
+}
+
+.theme-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.theme-icon {
+    font-size: 18px;
+}
+
+.theme-slider {
+    position: relative;
+    width: 38px;
+    height: 21px;
+    background: #d8cbd2;
+    border-radius: 20px;
+    transition: .3s;
+}
+
+.theme-slider::before {
+    content: "";
+    position: absolute;
+    width: 15px;
+    height: 15px;
+    left: 3px;
+    top: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: .3s;
+}
+
+.theme-switch input:checked + .theme-slider {
+    background: #9f2457;
+}
+
+.theme-switch input:checked + .theme-slider::before {
+    transform: translateX(17px);
+}
+
+.theme-switch input:focus-visible + .theme-slider {
+    outline: 2px solid #9f2457;
+    outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+    .theme-switch #themeText {
+        display: none;
+    }
+
+    .topbar-right {
+        gap: 10px;
+    }
+}
+
+
     </style>
 </head>
 
@@ -628,6 +704,39 @@ $navItems = [
         <a class="analytics-brand" href="dashboard.php" aria-label="Vizzy home">
             <img src="vizzy-logo.jpeg" alt="VIZZY">
         </a>
+
+
+<div class="topbar-right">
+
+    <!-- DARK MODE TOGGLE -->
+    <label class="theme-switch" for="themeToggle">
+        <span class="theme-icon">☾</span>
+
+        <input
+            type="checkbox"
+            id="themeToggle"
+            aria-label="Toggle dark mode"
+        >
+
+        <span class="theme-slider"></span>
+
+        <span id="themeText">Dark Mode</span>
+    </label>
+
+    
+
+    <!-- NOTIFICATIONS -->
+    <a href="notifications.php" class="topbar-icon" title="Notifications">♡</a>
+
+    <!-- USER PROFILE -->
+    <a href="profile.php" class="topbar-user">
+        <div class="topbar-avatar"><?= e($currentUserInitial) ?></div>
+        <span><?= e($currentUserName) ?></span>
+        <span class="user-chevron">⌄</span>
+    </a>
+
+</div>
+
 
         <div class="analytics-nav-label">WORKSPACE</div>
         <a class="analytics-nav-link" href="dashboard.php"><span class="analytics-nav-icon">⌂</span>Home</a>
@@ -1675,6 +1784,18 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const themeToggle = document.getElementById("themeToggle");
     const themeText = document.getElementById("themeText");
+
+    function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    document.body.setAttribute("data-theme", theme);
+
+    themeToggle.checked = theme === "dark";
+
+    themeText.textContent =
+        theme === "dark" ? "Light Mode" : "Dark Mode";
+
+    localStorage.setItem("vizzy-theme", theme);
+}
 
     // Load the theme saved by the user
     const savedTheme = localStorage.getItem("vizzy-theme") || "light";
